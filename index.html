@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Salary & Credit Card Tracker (Existing + New Installments)</title>
+  <link rel="manifest" href="./manifest.json" />
   <style>
-    </style>
     :root {
       --bg: #0b1120;
       --card: #111827;
@@ -574,7 +574,21 @@
         late: 700
       },
       otLogs: [],
-      cardLogs: []
+      cardLogs: [
+        { id: 101, date: "2026-12-06", desc: "Projector installment", category: "Installment", amount: 2084, settled: false },
+        { id: 102, date: "2026-12-06", desc: "Projector installment fee", category: "Installment", amount: 250, settled: false },
+        { id: 103, date: "2026-12-06", desc: "JBL Go 4 installment", category: "Installment", amount: 1015, settled: false },
+        { id: 104, date: "2026-12-06", desc: "ESoft installment", category: "Installment", amount: 2135, settled: false },
+        { id: 105, date: "2026-12-06", desc: "Kiri samba", category: "Food & Groceries", amount: 525, settled: false },
+        { id: 106, date: "2026-12-06", desc: "Cargils bima", category: "Food & Groceries", amount: 300, settled: false },
+        { id: 107, date: "2026-12-06", desc: "Pot pita", category: "Food & Groceries", amount: 180, settled: false },
+        { id: 108, date: "2026-12-06", desc: "Cafe 4 u", category: "Food & Groceries", amount: 900, settled: false },
+        { id: 109, date: "2026-12-06", desc: "Lakrasa cheese", category: "Food & Groceries", amount: 1280, settled: false },
+        { id: 110, date: "2026-12-06", desc: "Mobitel reload", category: "Bills & Reload", amount: 1598, settled: false },
+        { id: 111, date: "2026-12-06", desc: "Fuel (තෙල් දෙක)", category: "Fuel", amount: 1313, settled: false },
+        { id: 112, date: "2026-12-06", desc: "Indoor bima", category: "Other", amount: 120, settled: false },
+        { id: 113, date: "2026-12-06", desc: "Phone holder koko", category: "Other", amount: 330, settled: false }
+      ]
     };
 
     function loadState() {
@@ -686,6 +700,29 @@
       };
     }
 
+    function saveOtRow() {
+      const ym = document.getElementById("periodSelect").value;
+      const date = document.getElementById("otDate").value || getTodayIso();
+      const dayMode = document.getElementById("otDayMode").value;
+      const inTime = document.getElementById("otIn").value;
+      const outTime = document.getElementById("otOut").value;
+      const cycle = dateToSalaryCycle(date, ym);
+
+      const idx = state.otLogs.findIndex(x => x.date === date);
+      if (idx >= 0) {
+        state.otLogs[idx] = { ...state.otLogs[idx], cycle, date, dayMode, inTime, outTime };
+      } else {
+        state.otLogs.push({ id: Date.now(), cycle, date, dayMode, inTime, outTime });
+      }
+      state.otLogs.sort((a, b) => a.date.localeCompare(b.date));
+      saveState(`Saved OT log for ${date}`);
+    }
+
+    function deleteOtRow(id) {
+      state.otLogs = state.otLogs.filter(x => x.id !== id);
+      saveState("Removed OT row");
+    }
+
     function generateCycleDays() {
       const ym = document.getElementById("periodSelect").value;
       const { dates } = getCycleInfo(ym);
@@ -749,6 +786,73 @@
       return { totalLimit, unsettledTotal, settledTotal, availableLimit };
     }
 
+    function addCardRow() {
+      const ym = document.getElementById("periodSelect").value;
+      const baseDate = document.getElementById("cDate").value || getCycleInfo(ym).cardEnd;
+      const category = document.getElementById("cCat").value;
+      const rawDesc = (document.getElementById("cDesc").value || category).trim();
+      const rawAmt = parseFloat(document.getElementById("cAmt").value) || 0;
+
+      if (rawAmt <= 0) {
+        showStatus("Please enter an amount greater than 0");
+        return;
+      }
+
+      if (category === "Installment") {
+        const months = Math.max(1, parseInt(document.getElementById("cMonths").value, 10) || 1);
+        const paidMonths = Math.max(0, Math.min(months, parseInt(document.getElementById("cPaidMonths").value, 10) || 0));
+        const mode = document.getElementById("cAmtMode").value;
+        const perMonth = Number(((mode === "total" ? (rawAmt / months) : rawAmt)).toFixed(2));
+        const [by, bm, bd] = baseDate.split("-").map(Number);
+
+        for (let i = 0; i < months; i++) {
+          const instDate = fmtIso(by, bm + i, bd);
+          const instCycle = dateToCardCycle(instDate, ym);
+          const isSettled = i < paidMonths;
+          state.cardLogs.push({
+            id: Date.now() + i,
+            cycle: instCycle,
+            date: instDate,
+            desc: `${rawDesc} (${i + 1}/${months})`,
+            category: "Installment",
+            amount: perMonth,
+            settled: isSettled
+          });
+        }
+        document.getElementById("cDesc").value = "";
+        document.getElementById("cAmt").value = "";
+        updateInstPreview();
+        saveState(`Added ${months}-month plan "${rawDesc}" (${paidMonths} settled)`);
+        return;
+      }
+
+      const cycle = dateToCardCycle(baseDate, ym);
+      state.cardLogs.push({
+        id: Date.now(),
+        cycle,
+        date: baseDate,
+        desc: rawDesc,
+        category,
+        amount: Number(rawAmt.toFixed(2)),
+        settled: false
+      });
+      document.getElementById("cDesc").value = "";
+      document.getElementById("cAmt").value = "";
+      saveState(`Added card expense "${rawDesc}"`);
+    }
+
+    function toggleSettled(id) {
+      const item = state.cardLogs.find(x => x.id === id);
+      if (!item) return;
+      item.settled = !item.settled;
+      saveState(item.settled ? `Marked "${item.desc}" as settled` : `Marked "${item.desc}" as unsettled`);
+    }
+
+    function deleteCardRow(id) {
+      state.cardLogs = state.cardLogs.filter(x => x.id !== id);
+      saveState("Removed card entry");
+    }
+
     function fmt(n) {
       return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
@@ -776,186 +880,17 @@
       state.settings.meal = parseFloat(document.getElementById("cfgMeal").value) || 0;
       state.settings.stamp = parseFloat(document.getElementById("cfgStamp").value) || 0;
       state.settings.late = parseFloat(document.getElementById("cfgLate").value) || 0;
-      saveState("Salary settings saved!");
-    }
-
-    function saveOtRow() {
-      const ym = document.getElementById("periodSelect").value;
-      const date = document.getElementById("otDate").value;
-      if (!date) {
-        showStatus("Please select a date!");
-        return;
-      }
-      const targetCycle = dateToSalaryCycle(date, ym);
-      if (ym !== targetCycle) {
-        document.getElementById("periodSelect").value = targetCycle;
-      }
-
-      const dayMode = document.getElementById("otDayMode").value;
-      const inTime = document.getElementById("otIn").value;
-      const outTime = document.getElementById("otOut").value;
-
-      const existing = state.otLogs.find(x => x.cycle === targetCycle && x.date === date);
-      if (existing) {
-        existing.dayMode = dayMode;
-        existing.inTime = inTime;
-        existing.outTime = outTime;
-      } else {
-        state.otLogs.push({ id: Date.now(), cycle: targetCycle, date, dayMode, inTime, outTime });
-      }
-      state.otLogs.sort((a, b) => a.date.localeCompare(b.date));
-      saveState(`Saved ${date} into salary cycle ${targetCycle}!`);
-    }
-
-    function editOtRow(id) {
-      const r = state.otLogs.find(x => x.id === id);
-      if (!r) return;
-      document.getElementById("otDate").value = r.date;
-      document.getElementById("otDayMode").value = r.dayMode || "auto";
-      document.getElementById("otIn").value = r.inTime || "07:30";
-      document.getElementById("otOut").value = r.outTime || "20:30";
-      onDateChange();
-      showStatus(`Loaded ${r.date} for editing`);
-    }
-
-    function delOtRow(id) {
-      state.otLogs = state.otLogs.filter(x => x.id !== id);
-      saveState("Deleted OT row");
-    }
-
-    function addCardRow() {
-      const ym = document.getElementById("periodSelect").value;
-      const info = getCycleInfo(ym);
-      const date = document.getElementById("cDate").value || info.cardEnd;
-      const desc = document.getElementById("cDesc").value.trim();
-      const cat = document.getElementById("cCat").value;
-      const amount = parseFloat(document.getElementById("cAmt").value);
-
-      if (!desc || isNaN(amount) || amount <= 0) {
-        showStatus("Enter item/plan name and valid amount!");
-        return;
-      }
-
-      const startCycle = dateToCardCycle(date, ym);
-
-      if (cat === "Installment") {
-        const months = Math.max(1, Math.min(60, parseInt(document.getElementById("cMonths").value, 10) || 1));
-        const paidMonths = Math.max(0, Math.min(months, parseInt(document.getElementById("cPaidMonths").value, 10) || 0));
-        const mode = document.getElementById("cAmtMode").value;
-        const perMonth = mode === "total"
-          ? Number((amount / months).toFixed(2))
-          : Number(amount.toFixed(2));
-        const planId = "plan_" + Date.now();
-
-        for (let i = 0; i < months; i++) {
-          const targetYm = addMonthsToYm(startCycle, i);
-          const targetInfo = getCycleInfo(targetYm);
-          const entryDate = i === 0 ? date : targetInfo.cardEnd;
-          const isAlreadyPaid = i < paidMonths;
-          state.cardLogs.push({
-            id: Date.now() + i,
-            planId,
-            cycle: targetYm,
-            date: entryDate,
-            desc: `${desc} (${i + 1}/${months})`,
-            cat: "Installment",
-            months,
-            installmentIndex: i + 1,
-            amount: perMonth,
-            settled: isAlreadyPaid
-          });
-        }
-        document.getElementById("cDesc").value = "";
-        document.getElementById("cAmt").value = "";
-        document.getElementById("cPaidMonths").value = "0";
-        saveState(`Added ${months}-month plan (${paidMonths} paid, ${months - paidMonths} remaining)`);
-      } else {
-        state.cardLogs.unshift({
-          id: Date.now(),
-          cycle: startCycle,
-          date,
-          desc,
-          cat,
-          amount: Number(amount.toFixed(2)),
-          settled: false
-        });
-        document.getElementById("cDesc").value = "";
-        document.getElementById("cAmt").value = "";
-        saveState(`Added expense to statement ${startCycle}`);
-      }
-    }
-
-    function toggleSettleRow(id) {
-      const item = state.cardLogs.find(x => x.id === id);
-      if (!item) return;
-      item.settled = !item.settled;
-      saveState(item.settled
-        ? `Settled Rs. ${fmt(item.amount)} — Limit restored!`
-        : `Marked Rs. ${fmt(item.amount)} as unsettled`);
-    }
-
-    function delCardRow(id) {
-      state.cardLogs = state.cardLogs.filter(x => x.id !== id);
-      saveState("Deleted expense");
-    }
-
-    function clearCurrentCycle() {
-      const ym = document.getElementById("periodSelect").value;
-      state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
-      state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
-      saveState(`Cleared cycle ${ym}`);
-    }
-
-    function resetExample() {
-      state = cloneObj(defaultState);
-      saveState("Reset all data");
-    }
-
-    function exportBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "salary-card-backup.json";
-      a.click();
-      URL.revokeObjectURL(url);
-      showStatus("Backup exported!");
-    }
-
-    function importBackup(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result);
-          if (parsed.settings && Array.isArray(parsed.otLogs) && Array.isArray(parsed.cardLogs)) {
-            state = parsed;
-            saveState("Backup imported!");
-          }
-        } catch (err) {
-          showStatus("Invalid JSON file");
-        }
-      };
-      reader.readAsText(file);
+      saveState("Saved salary settings");
     }
 
     function renderAll() {
-      const ym = document.getElementById("periodSelect").value;
+      const ym = document.getElementById("periodSelect").value || dateToSalaryCycle(getTodayIso(), "2026-12");
       const info = getCycleInfo(ym);
-      const salRangeLabel = `${info.salStart} → ${info.salEnd}`;
-      const cardRangeLabel = `${info.cardStart} → ${info.cardEnd}`;
 
-      document.getElementById("lblDateRange").textContent = salRangeLabel;
+      document.getElementById("lblDateRange").textContent = `${info.salStart} → ${info.salEnd}`;
       document.getElementById("lblPayoutDates").textContent = `Incentive Pay: ${info.incPayDate} • Salary Pay: ${info.mainPayDate}`;
-      document.getElementById("lblCardRange").textContent = cardRangeLabel;
-      document.getElementById("lblCardListRange").textContent = cardRangeLabel;
-
-      const curLimit = Number(state.settings.cardLimit) || 0;
-      const limitInputEl = document.getElementById("cardLimitInput");
-      if (document.activeElement !== limitInputEl) {
-        limitInputEl.value = curLimit > 0 ? curLimit : "";
-      }
+      document.getElementById("lblCardRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
+      document.getElementById("lblCardListRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
 
       document.getElementById("cfgBasic").value = state.settings.basic;
       document.getElementById("cfgAllow").value = state.settings.allow;
@@ -963,143 +898,194 @@
       document.getElementById("cfgMeal").value = state.settings.meal;
       document.getElementById("cfgStamp").value = state.settings.stamp;
       document.getElementById("cfgLate").value = state.settings.late;
+      document.getElementById("cardLimitInput").value = state.settings.cardLimit || "";
       previewRates();
       updateInstPreview();
 
       const sal = computeCycleSalary(ym);
-      const lim = computeCardLimitStats();
+      const otBody = document.getElementById("otBody");
+      otBody.innerHTML = "";
 
-      document.getElementById("otBody").innerHTML = sal.computedRows.map(({ row: r, c }) => {
-        const rowClass = c.isMerc ? "merc-row" : (c.isSat ? "sat-row" : "");
-        const dayBadge = c.isMerc
-          ? `<span class="badge-merc">${c.dayName} • Merc</span>`
-          : (c.isSat ? `<span class="badge-sat">${c.dayName} • Sat</span>` : `${c.dayName} • Wkdy`);
-        return `
-          <tr class="${rowClass}">
-            <td>${r.date}</td>
-            <td>${dayBadge}</td>
-            <td>${r.inTime || "-"}</td>
-            <td>${r.outTime || "-"}</td>
-            <td class="right">${c.totalH.toFixed(2)}</td>
-            <td class="right">${c.norm.toFixed(2)}</td>
-            <td class="right">${c.dbl.toFixed(2)}</td>
-            <td class="right">${c.trp.toFixed(2)}</td>
-            <td class="right">${fmt(c.meal)}</td>
-            <td class="right">${fmt(c.dw)}</td>
-            <td class="right pos">${fmt(c.totalRs)}</td>
-            <td class="right">
-              <button type="button" class="btn-sub" style="padding:3px 7px;font-size:0.72rem;" onclick="editOtRow(${r.id})">Edit</button>
-              <button type="button" class="btn-del" onclick="delOtRow(${r.id})">Del</button>
-            </td>
-          </tr>
-        `;
-      }).join("") || `<tr><td colspan="12" style="color:var(--muted)">No records in ${salRangeLabel}. Tap "Auto-Fill 11 → 10 Days" or add a day above.</td></tr>`;
+      if (sal.computedRows.length === 0) {
+        otBody.innerHTML = `<tr><td colspan="12" style="color:var(--muted); text-align:center; padding:14px;">No records in ${info.salStart} → ${info.salEnd}. Tap "Auto-Fill 11 → 10 Days" or add a day above.</td></tr>`;
+      } else {
+        sal.computedRows.forEach(({ row, c }) => {
+          const cls = c.isMerc ? "merc-row" : (c.isSat ? "sat-row" : "");
+          const badge = c.isMerc
+            ? `<span class="badge-merc">${row.date} (${c.dayName} • 3x)</span>`
+            : (c.isSat ? `<span class="badge-sat">${row.date} (${c.dayName} • Sat)</span>` : `${row.date} (${c.dayName})`);
+          otBody.innerHTML += `
+            <tr class="${cls}">
+              <td>${row.date}</td>
+              <td>${badge}</td>
+              <td>${row.inTime || "-"}</td>
+              <td>${row.outTime || "-"}</td>
+              <td class="right">${c.totalH.toFixed(2)}</td>
+              <td class="right">${c.norm.toFixed(2)}</td>
+              <td class="right">${c.dbl.toFixed(2)}</td>
+              <td class="right">${c.trp.toFixed(2)}</td>
+              <td class="right">${fmt(c.meal)}</td>
+              <td class="right">${fmt(c.dw)}</td>
+              <td class="right">${fmt(c.totalRs)}</td>
+              <td class="right"><button type="button" class="btn-del" onclick="deleteOtRow(${row.id})">Del</button></td>
+            </tr>
+          `;
+        });
+      }
 
       document.getElementById("otFoot").innerHTML = `
         <tr>
-          <td colspan="4">TOTAL (${salRangeLabel})</td>
+          <td colspan="4">TOTAL (${info.salStart} → ${info.salEnd})</td>
           <td class="right">${sal.sumH.toFixed(2)}</td>
           <td class="right">${sal.sumNorm.toFixed(2)}</td>
           <td class="right">${sal.sumDbl.toFixed(2)}</td>
           <td class="right">${sal.sumTrp.toFixed(2)}</td>
           <td class="right">${fmt(sal.sumMeal)}</td>
           <td class="right">${fmt(sal.sumDw)}</td>
-          <td class="right pos">${fmt(sal.sumTotRs)}</td>
+          <td class="right">${fmt(sal.sumTotRs)}</td>
           <td></td>
         </tr>
       `;
 
       document.getElementById("grossTable").innerHTML = `
         <tr><td>Basic Salary</td><td class="right">${fmt(sal.basic)}</td></tr>
-        <tr><td>Incentive (${info.incPayDate})</td><td class="right">${fmt(sal.incentive)}</td></tr>
-        <tr><td>Other Time (OT) Total</td><td class="right">${fmt(sal.otOnlyValue)}</td></tr>
-        <tr><td>Allowance</td><td class="right">${fmt(sal.allow)}</td></tr>
-        <tr><td>Meal Allowance</td><td class="right">${fmt(sal.sumMeal)}</td></tr>
-        <tr><td>Day Wage</td><td class="right">${fmt(sal.sumDw)}</td></tr>
-        <tr class="tot"><td>Gross Total</td><td class="right pos">Rs. ${fmt(sal.grossTotal)}</td></tr>
+        <tr><td>Incentive (10th)</td><td class="right">${fmt(sal.incentive)}</td></tr>
+        <tr><td>OT Value (Norm + Dbl + Trp)</td><td class="right">${fmt(sal.otOnlyValue)}</td></tr>
+        <tr><td>New Allowance</td><td class="right">${fmt(sal.allow)}</td></tr>
+        <tr><td>Meal Allowance Total</td><td class="right">${fmt(sal.sumMeal)}</td></tr>
+        <tr><td>Day Wage Total</td><td class="right">${fmt(sal.sumDw)}</td></tr>
+        <tr class="tot"><td>Gross Total</td><td class="right pos">${fmt(sal.grossTotal)}</td></tr>
       `;
 
       document.getElementById("bankTable").innerHTML = `
-        <tr><td>Incentive (${info.incPayDate})</td><td class="right">Rs. ${fmt(sal.bank10)}</td></tr>
-        <tr><td>Salary (${info.mainPayDate})</td><td class="right">Rs. ${fmt(sal.bank25)}</td></tr>
-        <tr class="tot"><td>Net Salary Linked</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
+        <tr><td>10th Payout (Incentive)</td><td class="right">${fmt(sal.bank10)}</td></tr>
+        <tr><td>25th Payout (Main Salary)</td><td class="right">${fmt(sal.bank25)}</td></tr>
+        <tr class="tot"><td>Net Salary Total</td><td class="right pos">${fmt(sal.netSalary)}</td></tr>
       `;
 
       document.getElementById("dedTable").innerHTML = `
         <tr><td>Stamp Duty</td><td class="right">${fmt(sal.stamp)}</td></tr>
         <tr><td>Late Time Deduction</td><td class="right">${fmt(sal.late)}</td></tr>
         <tr><td>EPF Employee (8%)</td><td class="right">${fmt(sal.epfEmp)}</td></tr>
-        <tr class="tot"><td>Total Deductions</td><td class="right neg">Rs. ${fmt(sal.dedTotal)}</td></tr>
+        <tr class="tot"><td>Total Deductions</td><td class="right neg">${fmt(sal.dedTotal)}</td></tr>
       `;
 
       document.getElementById("empTable").innerHTML = `
         <tr><td>EPF Employer (12%)</td><td class="right">${fmt(sal.epfEmpr)}</td></tr>
         <tr><td>ETF Employer (3%)</td><td class="right">${fmt(sal.etfEmpr)}</td></tr>
-        <tr class="tot"><td>Total Employer</td><td class="right">Rs. ${fmt(sal.epfEmpr + sal.etfEmpr)}</td></tr>
       `;
 
+      const cardStats = computeCardLimitStats();
       const cRows = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) === ym);
-      const cardTotal = cRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const finalBal = sal.netSalary - cardTotal;
+      const stmtTotal = cRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
 
-      document.getElementById("cBody").innerHTML = cRows.map(x => {
-        const isInst = x.cat === "Installment";
-        const catBadge = isInst ? `<span class="badge-inst">Installment</span>` : x.cat;
-        const stBadge = x.settled
-          ? `<span class="badge-settled">Settled</span>`
-          : `<span class="badge-unsettled">Unsettled</span>`;
-        return `
-          <tr class="${x.settled ? "settled-row" : ""}">
-            <td>${x.date}</td>
-            <td>${x.desc}</td>
-            <td>${catBadge}</td>
-            <td>${stBadge}</td>
-            <td class="right ${x.settled ? "pos" : "neg"}">${fmt(x.amount)}</td>
-            <td class="right">
-              <button type="button" class="btn-settle ${x.settled ? "done" : ""}" onclick="toggleSettleRow(${x.id})">${x.settled ? "Undo" : "Settle"}</button>
-              <button type="button" class="btn-del" onclick="delCardRow(${x.id})">Del</button>
-            </td>
-          </tr>
-        `;
-      }).join("") || `<tr><td colspan="6" style="color:var(--muted)">No card expenses in ${cardRangeLabel}</td></tr>`;
+      document.getElementById("cLimitInfo").textContent =
+        `${cardStats.totalLimit > 0 ? "Rs. " + fmt(cardStats.totalLimit) : "Not Set"} / Rs. ${fmt(cardStats.unsettledTotal)}`;
+      document.getElementById("cAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
+      document.getElementById("cAvailLimit").className = `val ${cardStats.availableLimit < 0 ? "neg" : "pos"}`;
+      document.getElementById("cTotalExp").textContent = `Rs. ${fmt(stmtTotal)}`;
 
-      document.getElementById("cLimitInfo").textContent = curLimit > 0
-        ? `Rs. ${fmt(lim.totalLimit)} / ${fmt(lim.unsettledTotal)}`
-        : `Not Set / ${fmt(lim.unsettledTotal)}`;
+      const cBody = document.getElementById("cBody");
+      cBody.innerHTML = "";
+      if (cRows.length === 0) {
+        cBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No card items in ${info.cardStart} → ${info.cardEnd}.</td></tr>`;
+      } else {
+        cRows.forEach(item => {
+          const isSettled = Boolean(item.settled);
+          const statusBadge = isSettled
+            ? `<span class="badge-settled">Settled</span>`
+            : `<span class="badge-unsettled">Unsettled</span>`;
+          const catBadge = item.category === "Installment"
+            ? `<span class="badge-inst">Installment</span>`
+            : item.category;
+          cBody.innerHTML += `
+            <tr class="${isSettled ? "settled-row" : ""}">
+              <td>${item.date}</td>
+              <td>${item.desc}</td>
+              <td>${catBadge}</td>
+              <td>${statusBadge}</td>
+              <td class="right">${fmt(item.amount)}</td>
+              <td class="right" style="white-space:nowrap;">
+                <button type="button" class="btn-settle ${isSettled ? "done" : ""}" onclick="toggleSettled(${item.id})">${isSettled ? "Unsettle" : "Settle"}</button>
+                <button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button>
+              </td>
+            </tr>
+          `;
+        });
+      }
 
-      const availEl = document.getElementById("cAvailLimit");
-      availEl.textContent = "Rs. " + fmt(lim.availableLimit);
-      availEl.className = "val " + (lim.availableLimit >= 0 ? "pos" : "neg");
-
-      document.getElementById("cTotalExp").textContent = "Rs. " + fmt(cardTotal);
-
-      document.getElementById("sumAvailLimit").textContent = "Rs. " + fmt(lim.availableLimit);
-      document.getElementById("sumSalNet").textContent = "Rs. " + fmt(sal.netSalary);
-      const balEl = document.getElementById("sumFinalBal");
-      balEl.textContent = "Rs. " + fmt(finalBal);
-      balEl.className = "val " + (finalBal >= 0 ? "pos" : "neg");
+      const finalBal = sal.netSalary - stmtTotal;
+      document.getElementById("sumAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
+      document.getElementById("sumAvailLimit").className = `val ${cardStats.availableLimit < 0 ? "neg" : "pos"}`;
+      document.getElementById("sumSalNet").textContent = `Rs. ${fmt(sal.netSalary)}`;
+      document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
+      document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
 
       document.getElementById("linkedBreakdownTable").innerHTML = `
-        <tr><td>Salary Range</td><td class="right">${salRangeLabel}</td></tr>
-        <tr><td>Card Statement Range</td><td class="right">${cardRangeLabel}</td></tr>
-        <tr><td>Credit Card Limit</td><td class="right">${curLimit > 0 ? "Rs. " + fmt(lim.totalLimit) : "Not Set"}</td></tr>
-        <tr><td>Unsettled Card Used (Hold)</td><td class="right neg">- Rs. ${fmt(lim.unsettledTotal)}</td></tr>
-        <tr><td>Settled & Limit Restored</td><td class="right pos">+ Rs. ${fmt(lim.settledTotal)}</td></tr>
-        <tr><td>Available Credit Limit</td><td class="right ${lim.availableLimit >= 0 ? "pos" : "neg"}">Rs. ${fmt(lim.availableLimit)}</td></tr>
-        <tr><td>Net Salary (${info.incPayDate} + ${info.mainPayDate})</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
-        <tr><td>Statement Card Expenses (${cardRangeLabel})</td><td class="right neg">- Rs. ${fmt(cardTotal)}</td></tr>
-        <tr class="tot"><td>Final Balance</td><td class="right ${finalBal >= 0 ? "pos" : "neg"}">Rs. ${fmt(finalBal)}</td></tr>
+        <tr><td>Salary Cycle (${info.salStart} → ${info.salEnd})</td><td class="right">${ym}</td></tr>
+        <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
+        <tr><td>Credit Card Statement (${info.cardStart} → ${info.cardEnd})</td><td class="right neg">Rs. ${fmt(stmtTotal)}</td></tr>
+        <tr><td>Card Total Limit / Unsettled Used</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.unsettledTotal)}</td></tr>
+        <tr><td>Available Card Limit</td><td class="right ${cardStats.availableLimit < 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
+        <tr class="tot"><td>Net Salary minus Statement Total</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
       `;
     }
 
-    (function initLive() {
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `salary-card-backup-${getTodayIso()}.json`;
+      a.click();
+      showStatus("Exported JSON backup");
+    }
+
+    function importBackup(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && typeof parsed === "object") {
+            state = {
+              settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+              otLogs: Array.isArray(parsed.otLogs) ? parsed.otLogs : [],
+              cardLogs: Array.isArray(parsed.cardLogs) ? parsed.cardLogs : []
+            };
+            saveState("Imported backup successfully");
+          }
+        } catch (err) {
+          showStatus("Invalid backup JSON file");
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = "";
+    }
+
+    function clearCurrentCycle() {
+      const ym = document.getElementById("periodSelect").value;
+      state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
+      state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
+      saveState(`Cleared data for cycle ${ym}`);
+    }
+
+    function resetExample() {
+      state = cloneObj(defaultState);
+      saveState("Reset all data to default");
+    }
+
+    (function init() {
       const todayIso = getTodayIso();
-      const liveCycle = dateToSalaryCycle(todayIso, "2026-12");
-      const info = getCycleInfo(liveCycle);
-      document.getElementById("periodSelect").value = liveCycle;
-      document.getElementById("otDate").value = todayIso;
+      const initialCycle = dateToSalaryCycle(todayIso, "2026-12");
+      const periodEl = document.getElementById("periodSelect");
+      periodEl.value = initialCycle;
+
+      const info = getCycleInfo(initialCycle);
+      document.getElementById("otDate").value = dateToSalaryCycle(todayIso, initialCycle) === initialCycle ? todayIso : info.salStart;
       document.getElementById("cDate").value = info.cardEnd;
       onDateChange();
+      toggleInstallmentBox();
       renderAll();
     })();
   </script>
