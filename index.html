@@ -36,12 +36,12 @@
       color: #86efac; font-size: 0.78rem; display: none;
     }
     .tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
       padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--border);
     }
     .tab-btn {
-      padding: 9px 6px; border: 1px solid var(--border); background: var(--card);
-      color: var(--text); border-radius: 9px; font-weight: 600; font-size: 0.79rem; cursor: pointer;
+      padding: 9px 5px; border: 1px solid var(--border); background: var(--card);
+      color: var(--text); border-radius: 9px; font-weight: 600; font-size: 0.74rem; cursor: pointer;
     }
     .tab-btn.active { background: var(--accent); color: #06121f; border-color: var(--accent); }
     .container { max-width: 1060px; margin: 0 auto; padding: 12px; width: 100%; }
@@ -126,6 +126,9 @@
     .badge-unsettled { background: rgba(245,158,11,0.2); color: #fcd34d; padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     .badge-settled { background: rgba(34,197,94,0.2); color: #86efac; padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     .badge-inst { background: rgba(168,85,247,0.22); color: #e9d5ff; padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
+    .badge-inc { background: rgba(34,197,94,0.2); color: #86efac; padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
+    .badge-exp { background: rgba(239,68,68,0.2); color: #fca5a5; padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
+    .badge-fin { background: rgba(245,158,11,0.22); color: #fcd34d; padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
 
     .inst-box {
       display: none; background: rgba(168, 85, 247, 0.09); border: 1px solid rgba(168, 85, 247, 0.35);
@@ -133,6 +136,9 @@
     }
     .inst-box.show { display: block; }
 
+    @media (max-width: 640px) {
+      .tabs { grid-template-columns: repeat(3, 1fr); }
+    }
     @media (max-width: 420px) {
       .kv-table { font-size: 0.75rem; }
       .kv-table td:first-child { width: 58%; }
@@ -145,7 +151,7 @@
     <div class="top-row">
       <div>
         <h1>SALARY + CREDIT & EXPENSES</h1>
-        <p>Salary 11→10 (Inc 10th • Sal 25th) • Card 06→06 • Existing & New Installments</p>
+        <p>Salary 11→10 (Inc 10th • Sal 25th) • Card 06→06 • Extra Income, Expenses & Finance</p>
       </div>
       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
         <button type="button" class="btn-sub" onclick="jumpToTodayCycle()">Today Cycle</button>
@@ -160,6 +166,7 @@
     <button class="tab-btn" id="btn-data" onclick="openTab('data', this)">2. DATA (Edit)</button>
     <button class="tab-btn" id="btn-card" onclick="openTab('card', this)">3. Credit & Exp</button>
     <button class="tab-btn" id="btn-summary" onclick="openTab('summary', this)">4. Balance</button>
+    <button class="tab-btn" id="btn-extra" onclick="openTab('extra', this)">5. Extra Inc & Exp</button>
   </div>
 
   <div class="container">
@@ -420,6 +427,90 @@
         </div>
       </div>
     </section>
+
+    <section id="tab-extra" class="panel">
+      <div class="grid-3">
+        <div class="stat">
+          <div class="lbl">Additional Income (<span class="lbl-extra-cycle"></span>)</div>
+          <div class="val pos" id="exTotalInc">Rs. 0.00</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">Additional Exp & Finance (<span class="lbl-extra-cycle"></span>)</div>
+          <div class="val neg" id="exTotalExp">Rs. 0.00</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">Remaining Finance (All Cycles)</div>
+          <div class="val warn" id="exRemFinance">Rs. 0.00</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Add Additional Income / Additional Expense / Finance Plan (<span class="lbl-extra-cycle"></span>)</h3>
+        <div class="form-row-2">
+          <label class="field">Start / Entry Date
+            <input type="date" id="exDate" />
+          </label>
+          <label class="field">Type
+            <select id="exType" onchange="toggleExtraFinanceBox()">
+              <option value="income">Additional Income (+)</option>
+              <option value="expense">Additional Expense (-)</option>
+              <option value="finance">Finance / Installment Plan (-)</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="exFinBox" class="inst-box">
+          <div class="form-row-3" style="margin-bottom:8px;">
+            <label class="field">Total Months (Tenure)
+              <input type="number" min="1" max="120" id="exMonths" value="12" oninput="updateExtraFinPreview()" />
+            </label>
+            <label class="field">Already Paid Months
+              <input type="number" min="0" max="119" id="exPaidMonths" value="0" oninput="updateExtraFinPreview()" />
+            </label>
+            <label class="field">Amount Mode
+              <select id="exAmtMode" onchange="updateExtraFinPreview()">
+                <option value="monthly">Enter Per Month (Rs.)</option>
+                <option value="total">Enter Total Finance (Rs.)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field" style="margin-bottom:0;">Finance Plan Summary (Monthly • Total • Remaining)
+            <input type="text" id="exFinPreview" readonly />
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="field">Description / Finance Name
+            <input type="text" id="exDesc" placeholder="e.g. Side job, Lease, Loan, Cash expense" />
+          </label>
+          <label class="field" id="lblExAmtInput">Amount (Rs.)
+            <input type="number" step="0.01" id="exAmt" placeholder="0.00" oninput="updateExtraFinPreview()" />
+          </label>
+        </div>
+        <div style="margin-top:10px;">
+          <button type="button" class="btn btn-primary" onclick="addExtraRow()">Save Additional Entry</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Additional Income, Expenses & Finance List (<span class="lbl-extra-cycle"></span>)</h3>
+        <div class="table-wrap">
+          <table style="min-width:600px;">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th class="right">Amount (Rs.)</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="exBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 
   <script>
@@ -438,12 +529,6 @@
     function fmtIso(y, m, d) {
       const dt = new Date(y, m - 1, d);
       return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
-    }
-
-    function addMonthsToYm(ym, offsetMonths) {
-      const [y, m] = ym.split("-").map(Number);
-      const dt = new Date(y, (m - 1) + offsetMonths, 1);
-      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}`;
     }
 
     function getTodayIso() {
@@ -541,6 +626,39 @@
         `Mo: Rs. ${fmt(perMonth)} • Tot: Rs. ${fmt(totalPlan)} • Rem Hold (${remMonths}m): Rs. ${fmt(remUnsettled)}`;
     }
 
+    function toggleExtraFinanceBox() {
+      const type = document.getElementById("exType").value;
+      const box = document.getElementById("exFinBox");
+      const lblAmt = document.getElementById("lblExAmtInput");
+      if (type === "finance") {
+        box.classList.add("show");
+        const mode = document.getElementById("exAmtMode").value;
+        lblAmt.firstChild.textContent = mode === "total" ? "Total Finance Amount (Rs.)" : "Monthly Finance Installment (Rs.)";
+      } else {
+        box.classList.remove("show");
+        lblAmt.firstChild.textContent = "Amount (Rs.)";
+      }
+      updateExtraFinPreview();
+    }
+
+    function updateExtraFinPreview() {
+      if (document.getElementById("exType").value !== "finance") return;
+      const months = Math.max(1, parseInt(document.getElementById("exMonths").value, 10) || 1);
+      const paid = Math.max(0, Math.min(months, parseInt(document.getElementById("exPaidMonths").value, 10) || 0));
+      const mode = document.getElementById("exAmtMode").value;
+      const amt = parseFloat(document.getElementById("exAmt").value) || 0;
+      const lblAmt = document.getElementById("lblExAmtInput");
+      lblAmt.firstChild.textContent = mode === "total" ? "Total Finance Amount (Rs.)" : "Monthly Finance Installment (Rs.)";
+
+      const perMonth = mode === "total" ? (amt / months) : amt;
+      const totalFin = perMonth * months;
+      const remMonths = months - paid;
+      const remAmount = perMonth * remMonths;
+
+      document.getElementById("exFinPreview").value =
+        `Mo: Rs. ${fmt(perMonth)} • Tot: Rs. ${fmt(totalFin)} • Rem (${remMonths}m): Rs. ${fmt(remAmount)}`;
+    }
+
     function onDateChange() {
       const dtStr = document.getElementById("otDate").value;
       if (!dtStr) return;
@@ -574,14 +692,23 @@
         late: 700
       },
       otLogs: [],
-      cardLogs: []
+      cardLogs: [],
+      extraLogs: []
     };
 
     function loadState() {
       try {
         if (window.localStorage) {
           const raw = window.localStorage.getItem(STORAGE_KEY);
-          if (raw) return JSON.parse(raw);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+              otLogs: Array.isArray(parsed.otLogs) ? parsed.otLogs : [],
+              cardLogs: Array.isArray(parsed.cardLogs) ? parsed.cardLogs : [],
+              extraLogs: Array.isArray(parsed.extraLogs) ? parsed.extraLogs : []
+            };
+          }
         }
       } catch (e) {}
       if (memoryBackup) return cloneObj(memoryBackup);
@@ -614,6 +741,7 @@
       const info = getCycleInfo(liveCycle);
       document.getElementById("otDate").value = todayIso;
       document.getElementById("cDate").value = info.cardEnd;
+      document.getElementById("exDate").value = todayIso;
       onDateChange();
       renderAll();
       showStatus(`Switched to live cycle ${liveCycle}`);
@@ -626,6 +754,7 @@
       const defaultDt = dateToSalaryCycle(todayIso, ym) === ym ? todayIso : info.salStart;
       document.getElementById("otDate").value = defaultDt;
       document.getElementById("cDate").value = info.cardEnd;
+      document.getElementById("exDate").value = defaultDt;
       onDateChange();
       renderAll();
     }
@@ -772,6 +901,96 @@
       return { totalLimit, unsettledTotal, settledTotal, availableLimit };
     }
 
+    function computeCycleExtra(ym) {
+      const allExtra = state.extraLogs || [];
+      const rows = allExtra.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) === ym);
+      const extraIncome = rows
+        .filter(x => x.type === "income")
+        .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const extraExpenseOnly = rows
+        .filter(x => x.type === "expense")
+        .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const cycleFinance = rows
+        .filter(x => x.type === "finance")
+        .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const extraOutflow = extraExpenseOnly + cycleFinance;
+      const remainingFinanceAll = allExtra
+        .filter(x => x.type === "finance" && !x.paid)
+        .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const netExtra = extraIncome - extraOutflow;
+      return { rows, extraIncome, extraExpenseOnly, cycleFinance, extraOutflow, remainingFinanceAll, netExtra };
+    }
+
+    function addExtraRow() {
+      const ym = document.getElementById("periodSelect").value;
+      const baseDate = document.getElementById("exDate").value || getTodayIso();
+      const type = document.getElementById("exType").value;
+      const desc = (document.getElementById("exDesc").value || (type === "income" ? "Additional Income" : (type === "finance" ? "Finance Plan" : "Additional Expense"))).trim();
+      const amt = parseFloat(document.getElementById("exAmt").value) || 0;
+
+      if (amt <= 0) {
+        showStatus("Please enter an amount greater than 0");
+        return;
+      }
+
+      if (!Array.isArray(state.extraLogs)) state.extraLogs = [];
+
+      if (type === "finance") {
+        const months = Math.max(1, parseInt(document.getElementById("exMonths").value, 10) || 1);
+        const paidMonths = Math.max(0, Math.min(months, parseInt(document.getElementById("exPaidMonths").value, 10) || 0));
+        const mode = document.getElementById("exAmtMode").value;
+        const perMonth = Number(((mode === "total" ? (amt / months) : amt)).toFixed(2));
+        const [by, bm, bd] = baseDate.split("-").map(Number);
+
+        for (let i = 0; i < months; i++) {
+          const instDate = fmtIso(by, bm + i, bd);
+          const instCycle = dateToSalaryCycle(instDate, ym);
+          state.extraLogs.push({
+            id: Date.now() + i,
+            cycle: instCycle,
+            date: instDate,
+            type: "finance",
+            desc: `${desc} (${i + 1}/${months})`,
+            amount: perMonth,
+            paid: i < paidMonths
+          });
+        }
+        state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
+        document.getElementById("exDesc").value = "";
+        document.getElementById("exAmt").value = "";
+        updateExtraFinPreview();
+        saveState(`Added ${months}-month finance "${desc}" (${paidMonths} paid)`);
+        return;
+      }
+
+      const cycle = dateToSalaryCycle(baseDate, ym);
+      state.extraLogs.push({
+        id: Date.now(),
+        cycle,
+        date: baseDate,
+        type: type === "expense" ? "expense" : "income",
+        desc,
+        amount: Number(amt.toFixed(2)),
+        paid: false
+      });
+      state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
+      document.getElementById("exDesc").value = "";
+      document.getElementById("exAmt").value = "";
+      saveState(type === "income" ? `Added extra income "${desc}"` : `Added extra expense "${desc}"`);
+    }
+
+    function toggleExtraPaid(id) {
+      const item = (state.extraLogs || []).find(x => x.id === id);
+      if (!item) return;
+      item.paid = !item.paid;
+      saveState(item.paid ? `Marked "${item.desc}" as paid` : `Marked "${item.desc}" as unpaid`);
+    }
+
+    function deleteExtraRow(id) {
+      state.extraLogs = (state.extraLogs || []).filter(x => x.id !== id);
+      saveState("Removed extra entry");
+    }
+
     function addCardRow() {
       const ym = document.getElementById("periodSelect").value;
       const baseDate = document.getElementById("cDate").value || getCycleInfo(ym).cardEnd;
@@ -877,6 +1096,9 @@
       document.getElementById("lblPayoutDates").textContent = `Incentive Pay: ${info.incPayDate} • Salary Pay: ${info.mainPayDate}`;
       document.getElementById("lblCardRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
       document.getElementById("lblCardListRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
+      document.querySelectorAll(".lbl-extra-cycle").forEach(el => {
+        el.textContent = `${info.salStart} → ${info.salEnd}`;
+      });
 
       document.getElementById("cfgBasic").value = state.settings.basic;
       document.getElementById("cfgAllow").value = state.settings.allow;
@@ -887,6 +1109,7 @@
       document.getElementById("cardLimitInput").value = state.settings.cardLimit || "";
       previewRates();
       updateInstPreview();
+      updateExtraFinPreview();
 
       const sal = computeCycleSalary(ym);
       const otBody = document.getElementById("otBody");
@@ -1000,7 +1223,41 @@
         });
       }
 
-      const finalBal = sal.netSalary - stmtTotal;
+      const extra = computeCycleExtra(ym);
+      document.getElementById("exTotalInc").textContent = `Rs. ${fmt(extra.extraIncome)}`;
+      document.getElementById("exTotalExp").textContent = `Rs. ${fmt(extra.extraOutflow)}`;
+      document.getElementById("exRemFinance").textContent = `Rs. ${fmt(extra.remainingFinanceAll)}`;
+
+      const exBody = document.getElementById("exBody");
+      exBody.innerHTML = "";
+      if (extra.rows.length === 0) {
+        exBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No additional income, expenses, or finance items in ${info.salStart} → ${info.salEnd}.</td></tr>`;
+      } else {
+        extra.rows.forEach(entry => {
+          const isInc = entry.type === "income";
+          const isFin = entry.type === "finance";
+          const typeBadge = isInc
+            ? `<span class="badge-inc">Additional Income</span>`
+            : (isFin
+                ? `<span class="badge-fin">Finance Plan</span>`
+                : `<span class="badge-exp">Additional Expense</span>`);
+          const statusCell = isFin
+            ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>`
+            : `<span style="color:var(--muted); font-size:0.72rem;">—</span>`;
+          exBody.innerHTML += `
+            <tr class="${entry.paid ? "settled-row" : ""}">
+              <td>${entry.date}</td>
+              <td>${entry.desc}</td>
+              <td>${typeBadge}</td>
+              <td>${statusCell}</td>
+              <td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td>
+              <td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td>
+            </tr>
+          `;
+        });
+      }
+
+      const finalBal = sal.netSalary + extra.extraIncome - stmtTotal - extra.extraOutflow;
       document.getElementById("sumAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
       document.getElementById("sumAvailLimit").className = `val ${cardStats.availableLimit < 0 ? "neg" : "pos"}`;
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(sal.netSalary)}`;
@@ -1010,10 +1267,13 @@
       document.getElementById("linkedBreakdownTable").innerHTML = `
         <tr><td>Salary Cycle (${info.salStart} → ${info.salEnd})</td><td class="right">${ym}</td></tr>
         <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
-        <tr><td>Credit Card Statement (${info.cardStart} → ${info.cardEnd})</td><td class="right neg">Rs. ${fmt(stmtTotal)}</td></tr>
+        <tr><td>Additional Income</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
+        <tr><td>Credit Card Statement (${info.cardStart} → ${info.cardEnd})</td><td class="right neg">-Rs. ${fmt(stmtTotal)}</td></tr>
+        <tr><td>Additional Expenses</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
+        <tr><td>Finance Installments (This Cycle)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
         <tr><td>Card Total Limit / Unsettled Used</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.unsettledTotal)}</td></tr>
         <tr><td>Available Card Limit</td><td class="right ${cardStats.availableLimit < 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
-        <tr class="tot"><td>Net Salary minus Statement Total</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
+        <tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
       `;
     }
 
@@ -1037,7 +1297,8 @@
             state = {
               settings: { ...defaultState.settings, ...(parsed.settings || {}) },
               otLogs: Array.isArray(parsed.otLogs) ? parsed.otLogs : [],
-              cardLogs: Array.isArray(parsed.cardLogs) ? parsed.cardLogs : []
+              cardLogs: Array.isArray(parsed.cardLogs) ? parsed.cardLogs : [],
+              extraLogs: Array.isArray(parsed.extraLogs) ? parsed.extraLogs : []
             };
             saveState("Imported backup successfully");
           }
@@ -1053,6 +1314,7 @@
       const ym = document.getElementById("periodSelect").value;
       state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
+      state.extraLogs = (state.extraLogs || []).filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       saveState(`Cleared data for cycle ${ym}`);
     }
 
@@ -1068,10 +1330,13 @@
       periodEl.value = initialCycle;
 
       const info = getCycleInfo(initialCycle);
-      document.getElementById("otDate").value = dateToSalaryCycle(todayIso, initialCycle) === initialCycle ? todayIso : info.salStart;
+      const defDt = dateToSalaryCycle(todayIso, initialCycle) === initialCycle ? todayIso : info.salStart;
+      document.getElementById("otDate").value = defDt;
       document.getElementById("cDate").value = info.cardEnd;
+      document.getElementById("exDate").value = defDt;
       onDateChange();
       toggleInstallmentBox();
+      toggleExtraFinanceBox();
       renderAll();
     })();
   </script>
