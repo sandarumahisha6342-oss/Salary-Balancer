@@ -423,7 +423,6 @@
           <button type="button" class="btn-sub" onclick="document.getElementById('impInput').click()">Import Backup</button>
           <input type="file" id="impInput" accept=".json" style="display:none" onchange="importBackup(event)" />
           <button type="button" class="btn-sub" onclick="clearCurrentCycle()">Clear Selected Cycle</button>
-          <button type="button" class="btn-sub" onclick="resetExample()">Reset All Data</button>
         </div>
       </div>
     </section>
@@ -1312,15 +1311,12 @@
 
     function clearCurrentCycle() {
       const ym = document.getElementById("periodSelect").value;
+      const ok = window.confirm(`Are you sure you want to clear all data for cycle ${ym}?`);
+      if (!ok) return;
       state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
       state.extraLogs = (state.extraLogs || []).filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       saveState(`Cleared data for cycle ${ym}`);
-    }
-
-    function resetExample() {
-      state = cloneObj(defaultState);
-      saveState("Reset all data to default");
     }
 
     (function init() {
