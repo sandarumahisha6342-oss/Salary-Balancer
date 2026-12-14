@@ -357,7 +357,7 @@
 
         <div class="form-row-2">
           <label class="field">Item / Plan Name
-            <input type="text" id="cDesc" placeholder="e.g. Projector, ESoft, JBL Go 4" />
+            <input type="text" id="cDesc" placeholder="e.g. Appliance, Course, Gadget" />
           </label>
           <label class="field" id="lblAmtInput">Monthly Installment (Rs.)
             <input type="number" step="0.01" id="cAmt" placeholder="0.00" oninput="updateInstPreview()" />
@@ -574,21 +574,7 @@
         late: 700
       },
       otLogs: [],
-      cardLogs: [
-        { id: 101, date: "2026-12-06", desc: "Projector installment", category: "Installment", amount: 2084, settled: false },
-        { id: 102, date: "2026-12-06", desc: "Projector installment fee", category: "Installment", amount: 250, settled: false },
-        { id: 103, date: "2026-12-06", desc: "JBL Go 4 installment", category: "Installment", amount: 1015, settled: false },
-        { id: 104, date: "2026-12-06", desc: "ESoft installment", category: "Installment", amount: 2135, settled: false },
-        { id: 105, date: "2026-12-06", desc: "Kiri samba", category: "Food & Groceries", amount: 525, settled: false },
-        { id: 106, date: "2026-12-06", desc: "Cargils bima", category: "Food & Groceries", amount: 300, settled: false },
-        { id: 107, date: "2026-12-06", desc: "Pot pita", category: "Food & Groceries", amount: 180, settled: false },
-        { id: 108, date: "2026-12-06", desc: "Cafe 4 u", category: "Food & Groceries", amount: 900, settled: false },
-        { id: 109, date: "2026-12-06", desc: "Lakrasa cheese", category: "Food & Groceries", amount: 1280, settled: false },
-        { id: 110, date: "2026-12-06", desc: "Mobitel reload", category: "Bills & Reload", amount: 1598, settled: false },
-        { id: 111, date: "2026-12-06", desc: "Fuel (තෙල් දෙක)", category: "Fuel", amount: 1313, settled: false },
-        { id: 112, date: "2026-12-06", desc: "Indoor bima", category: "Other", amount: 120, settled: false },
-        { id: 113, date: "2026-12-06", desc: "Phone holder koko", category: "Other", amount: 330, settled: false }
-      ]
+      cardLogs: []
     };
 
     function loadState() {
