@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>Salary, Attendance, Leave & Credit Card Tracker</title>
-  <link rel="manifest" href="./manifest.json"/>
   <style>
     :root,
     html[data-mode="dark"][data-theme="ocean"] {
@@ -899,8 +901,9 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_v9";
+    const STORAGE_KEY = "salary_card_inst_limit_live_v1";
     const LEGACY_KEYS = [
+      "salary_card_inst_limit_v9",
       "salary_card_inst_limit_v8",
       "salary_card_inst_limit_v7",
       "salary_card_inst_limit_v6",
@@ -908,10 +911,10 @@
       "salary_card_inst_limit_v4"
     ];
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const IN_CUTOFF_MIN = 11 * 60 + 50;       // 11:50 AM last allowed IN time
-    const HALF_DAY_IN_START_MIN = 7 * 60 + 30; // 07:30 AM Half-Day IN window start
-    const HALF_DAY_OUT_MIN = 11 * 60 + 30;    // 11:30 AM earliest Half-Day exit time
-    const HALF_DAY_MAX_OUT_MIN = 15 * 60 + 45; // 03:45 PM typical half-day exit ceiling
+    const IN_CUTOFF_MIN = 11 * 60 + 50;          // 11:50 AM last allowed IN time
+    const HALF_DAY_IN_START_MIN = 7 * 60 + 30;   // 07:30 AM Half-Day IN window start
+    const HALF_DAY_OUT_MIN = 11 * 60 + 30;       // 11:30 AM earliest Half-Day exit time
+    const HALF_DAY_MAX_OUT_MIN = 15 * 60 + 45;   // 03:45 PM typical half-day exit ceiling
     let memoryBackup = null;
 
     function cloneObj(obj) {
@@ -1237,9 +1240,6 @@
             if (raw) {
               const parsed = JSON.parse(raw);
               const mergedSettings = { ...defaultState.settings, ...(parsed.settings || {}) };
-              if ((k === "salary_card_inst_limit_v6" || k === "salary_card_inst_limit_v7") && (!parsed.settings || !parsed.settings.accrualMode)) {
-                mergedSettings.accrualMode = "fixed_full";
-              }
               return {
                 settings: mergedSettings,
                 otLogs: Array.isArray(parsed.otLogs) ? parsed.otLogs : [],
@@ -2130,13 +2130,21 @@
       saveState(`Cleared data for cycle ${ym}`);
     }
 
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
+    async function purgeOldServiceWorkersAndCaches() {
+      try {
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (e) {}
     }
 
     (function init() {
+      purgeOldServiceWorkersAndCaches();
       applyAppearance();
       const todayIso = getTodayIso();
       const initialCycle = dateToSalaryCycle(todayIso, "2026-12");
