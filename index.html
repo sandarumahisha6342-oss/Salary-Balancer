@@ -428,7 +428,7 @@
 
         <div class="rule-box">
           <strong>Leave & Half-Day Rules (1 → 30/31 Calendar Month):</strong>
-          Half Day = 0.5 Leave (4h) • Leave = 1.0 Leave (8h). Cutoff for morning half day is <strong>11:30 AM</strong> (must clock out by <strong>11:50 AM</strong>; leaving at 11:30 AM = 4h). Any single leave in the month deducts <strong>Rs. 1,500</strong> from Incentive. Up to <strong>3 Half-Days (1.5)</strong> has no Basic cut; from the <strong>4th Half-Day</strong> (or > 1.5), excess hours are deducted from Basic at <code>(Basic ÷ 240) × hours</code>.
+          Half Day = 0.5 Leave • Leave = 1.0 Leave. Even on a <strong>Half Day</strong> (e.g. arriving before <strong>11:50 AM</strong>), evening <strong>OT & Meal Allowance</strong> calculate just like a normal day from IN/OUT times. Any single leave in the month deducts <strong>Rs. 1,500</strong> from Incentive. Up to <strong>3 Half-Days (1.5)</strong> has no Basic cut; from the <strong>4th Half-Day</strong> (or > 1.5), excess hours are deducted from Basic at <code>(Basic ÷ 240) × hours</code>.
         </div>
 
         <div class="form-row-3">
@@ -438,8 +438,8 @@
           <label class="field">Attendance Status
             <select id="otAttType" onchange="onAttTypeChange()">
               <option value="work">Full Work Day</option>
-              <option value="half">Half Day (0.5 Leave • 4h)</option>
-              <option value="leave">Full Leave (1.0 Leave • 8h)</option>
+              <option value="half">Half Day (0.5 Leave + Normal OT/Meal)</option>
+              <option value="leave">Full Leave (1.0 Leave)</option>
             </select>
           </label>
           <label class="field">Day / Holiday Rule
@@ -904,7 +904,8 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_v5";
+    const STORAGE_KEY = "salary_card_inst_limit_v6";
+    const LEGACY_KEYS = ["salary_card_inst_limit_v5", "salary_card_inst_limit_v4"];
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     let memoryBackup = null;
 
@@ -1040,16 +1041,9 @@
       if (attType === "leave") {
         inEl.value = "";
         outEl.value = "";
-      } else if (attType === "half") {
-        if (!inEl.value) inEl.value = "07:30";
-        if (!outEl.value || parseMinutes(outEl.value) > parseMinutes("11:50")) {
-          outEl.value = "11:30";
-        }
       } else {
         if (!inEl.value) inEl.value = "07:30";
-        if (!outEl.value || parseMinutes(outEl.value) <= parseMinutes("12:00")) {
-          outEl.value = "20:30";
-        }
+        if (!outEl.value) outEl.value = attType === "half" ? "20:30" : "20:30";
       }
       checkHalfDayCutoffHint();
     }
@@ -1064,12 +1058,10 @@
         return;
       }
       const inMin = parseMinutes(document.getElementById("otIn").value);
-      const outMin = parseMinutes(document.getElementById("otOut").value);
-      const cutoffMin = 11 * 60 + 50; // 11:50
-      const halfStartCutoff = 11 * 60 + 30; // 11:30
+      const halfStartCutoff = 11 * 60 + 50; // 11:50
 
-      if (inMin !== null && inMin <= halfStartCutoff && outMin !== null && outMin > cutoffMin) {
-        alertEl.textContent = "Half-Day Cutoff Warning: Morning shift (IN ≤ 11:30) must clock out by 11:50 AM (or leave by 11:30 AM for 4h).";
+      if (inMin !== null && inMin > halfStartCutoff) {
+        alertEl.textContent = "Note: Half-day arrival is normally before 11:50 AM; evening OT & meal allowance will still calculate from IN/OUT times.";
         alertEl.classList.add("show");
       } else {
         alertEl.classList.remove("show");
@@ -1192,15 +1184,18 @@
     function loadState() {
       try {
         if (window.localStorage) {
-          const raw = window.localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            return {
-              settings: { ...defaultState.settings, ...(parsed.settings || {}) },
-              otLogs: Array.isArray(parsed.otLogs) ? parsed.otLogs : [],
-              cardLogs: Array.isArray(parsed.cardLogs) ? parsed.cardLogs : [],
-              extraLogs: Array.isArray(parsed.extraLogs) ? parsed.extraLogs : []
-            };
+          const keysToTry = [STORAGE_KEY, ...LEGACY_KEYS];
+          for (const k of keysToTry) {
+            const raw = window.localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              return {
+                settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+                otLogs: Array.isArray(parsed.otLogs) ? parsed.otLogs : [],
+                cardLogs: Array.isArray(parsed.cardLogs) ? parsed.cardLogs : [],
+                extraLogs: Array.isArray(parsed.extraLogs) ? parsed.extraLogs : []
+              };
+            }
           }
         }
       } catch (e) {}
@@ -1291,15 +1286,6 @@
       let diffH = (h2 + (m2 || 0) / 60) - (h1 + (m1 || 0) / 60);
       if (diffH < 0) diffH += 24;
 
-      const inMin = h1 * 60 + (m1 || 0);
-      const outMin = h2 * 60 + (m2 || 0);
-      if (attType === "half" && inMin <= 11 * 60 + 30 && outMin <= 12 * 60) {
-        return {
-          dayName, isSat, isMerc, attType, leaveEq,
-          totalH: 0, norm: 0, dbl: 0, trp: 0, meal: 0, dw: 0, totalRs: 0
-        };
-      }
-
       let norm = 0, dbl = 0, trp = 0, meal = 0, dw = 0;
 
       if (isMerc) {
@@ -1343,13 +1329,9 @@
         }
       });
 
-      // Any single leave in the calendar month deducts incentive cut (default Rs. 1,500)
       const incCutPerLeave = Number(state.settings.leaveIncCut) || 0;
       const incentiveDeduction = leaveCount >= 1 ? incCutPerLeave : 0;
 
-      // Basic cut rule: up to 3 half-days (1.5) has NO Basic deduction.
-      // Only when totalLeaveEq > threshold (default 1.5, i.e., 4th half-day = 2.0 or more) does Basic get cut:
-      // 1 half-day above threshold = 4h, 1 full leave above threshold = 8h, rate = Basic / 240
       const threshold = Number(state.settings.noPayThreshold) || 0;
       const rates = getRates();
       let noPayHours = 0;
