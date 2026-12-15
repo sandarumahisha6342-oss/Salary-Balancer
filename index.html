@@ -52,6 +52,11 @@
       padding: 13px; margin-bottom: 13px; overflow: hidden; max-width: 100%;
     }
     .card h3 { margin: 0 0 10px; font-size: 0.95rem; color: #e2e8f0; word-wrap: break-word; }
+    .card-head-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 10px;
+    }
+    .card-head-row h3 { margin: 0; }
     .sub-pill {
       display: inline-block; margin-top: 4px; padding: 4px 8px; border-radius: 7px;
       background: rgba(56, 189, 248, 0.12); color: #7dd3fc; font-size: 0.75rem; font-weight: 600;
@@ -88,6 +93,13 @@
       cursor: pointer; height: 42px; padding: 0 14px; border-radius: 9px; font-size: 0.84rem; white-space: nowrap;
     }
     button.btn-sub { background: var(--card-2); color: var(--text); border: 1px solid var(--border); cursor: pointer; padding: 8px 11px; border-radius: 8px; font-size: 0.8rem; }
+    button.btn-settle-all {
+      background: rgba(34,197,94,0.2); color: #86efac; border: 1px solid rgba(34,197,94,0.45);
+      border-radius: 8px; padding: 7px 11px; font-size: 0.78rem; cursor: pointer; font-weight: 700; white-space: nowrap;
+    }
+    button.btn-settle-all:disabled {
+      opacity: 0.45; cursor: not-allowed;
+    }
     button.btn-settle {
       background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.38);
       border-radius: 7px; padding: 4px 8px; font-size: 0.72rem; cursor: pointer; font-weight: 600;
@@ -173,9 +185,9 @@
   <div class="container">
     <section id="tab-ot" class="panel active">
       <div class="card">
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+        <div class="card-head-row">
           <div>
-            <h3 style="margin:0;">Salary Range: <span id="lblDateRange"></span></h3>
+            <h3>Salary Range: <span id="lblDateRange"></span></h3>
             <div class="sub-pill" id="lblPayoutDates"></div>
           </div>
           <button type="button" class="btn-sub" onclick="generateCycleDays()">Auto-Fill 11 → 10 Days</button>
@@ -314,12 +326,12 @@
           <div class="stat">
             <div class="lbl">Set Limit / Unsettled Used</div>
             <div class="val warn" id="cLimitInfo">Not Set / 0.00</div>
-            <div class="sub-val" id="cLimitSubInfo">Only unsettled items hold card limit</div>
+            <div class="sub-val" id="cLimitSubInfo">All unsettled items across cycles</div>
           </div>
           <div class="stat">
             <div class="lbl">Available Card Limit</div>
             <div class="val pos" id="cAvailLimit">Rs. 0.00</div>
-            <div class="sub-val">Settling any item adds limit back</div>
+            <div class="sub-val" id="cAvailSubInfo">Settling any item adds limit back</div>
           </div>
           <div class="stat">
             <div class="lbl">Statement Card Total</div>
@@ -380,7 +392,10 @@
       </div>
 
       <div class="card">
-        <h3>Credit Card Statement Expenses (<span id="lblCardListRange"></span>)</h3>
+        <div class="card-head-row">
+          <h3>Credit Card Statement Expenses (<span id="lblCardListRange"></span>)</h3>
+          <button type="button" class="btn-settle-all" id="btnSettleAllCycle" onclick="settleAllInCycle()">Settle All in Cycle</button>
+        </div>
         <div class="table-wrap">
           <table style="min-width:650px;">
             <thead>
@@ -394,6 +409,28 @@
               </tr>
             </thead>
             <tbody id="cBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <h3>All Unsettled Card Items (Holding Card Limit Across All Cycles)</h3>
+          <span class="sub-pill" id="lblAllUnsettledTotal">Total Unsettled: Rs. 0.00</span>
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:650px;">
+            <thead>
+              <tr>
+                <th>Cycle</th>
+                <th>Date</th>
+                <th>Item / Plan</th>
+                <th>Category</th>
+                <th class="right">Amount (Rs.)</th>
+                <th class="right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="cUnsettledBody"></tbody>
           </table>
         </div>
       </div>
@@ -621,7 +658,6 @@
       lblAmt.firstChild.textContent = mode === "total" ? "Total Plan Amount (Rs.)" : "Monthly Installment (Rs.)";
 
       const perMonth = mode === "total" ? (amt / months) : amt;
-      const totalPlan = perMonth * months;
       const remMonths = months - paid;
       const remUnsettled = perMonth * remMonths;
 
@@ -681,7 +717,7 @@
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(el._t);
-      el._t = setTimeout(() => { el.style.display = "none"; }, 3400);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 3600);
     }
 
     const defaultState = {
@@ -900,8 +936,10 @@
       const settledTotal = state.cardLogs
         .filter(x => Boolean(x.settled))
         .reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const availableLimit = totalLimit - unsettledTotal;
-      return { totalLimit, unsettledTotal, settledTotal, availableLimit };
+      const rawAvailable = totalLimit - unsettledTotal;
+      const availableLimit = Math.max(0, rawAvailable);
+      const exceededAmount = rawAvailable < 0 ? Math.abs(rawAvailable) : 0;
+      return { totalLimit, unsettledTotal, settledTotal, availableLimit, rawAvailable, exceededAmount };
     }
 
     function computeCycleExtra(ym) {
@@ -945,7 +983,6 @@
         const perMonth = Number(((mode === "total" ? (amt / months) : amt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
 
-        // Shift backward by paidMonths so the first unpaid installment lands on baseDate
         for (let i = 0; i < months; i++) {
           const monthOffset = i - paidMonths;
           const instDate = fmtIso(by, bm + monthOffset, bd);
@@ -1015,8 +1052,6 @@
         const perMonth = Number(((mode === "total" ? (rawAmt / months) : rawAmt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
 
-        // Shift backward by paidMonths so paid installments fall into past cycles (not blocking limit)
-        // and the first unsettled installment falls on baseDate (current cycle)
         for (let i = 0; i < months; i++) {
           const monthOffset = i - paidMonths;
           const instDate = fmtIso(by, bm + monthOffset, bd);
@@ -1065,9 +1100,60 @@
       );
     }
 
+    function settleAllInCycle() {
+      const ym = document.getElementById("periodSelect").value;
+      const unsettledInCycle = state.cardLogs.filter(
+        x => (x.cycle || dateToCardCycle(x.date, ym)) === ym && !x.settled
+      );
+      if (unsettledInCycle.length === 0) {
+        showStatus(`All items in cycle ${ym} are already settled`);
+        return;
+      }
+      const totalFreed = unsettledInCycle.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const ok = window.confirm(
+        `Settle all ${unsettledInCycle.length} unsettled item(s) in cycle ${ym}?\n\nRs. ${fmt(totalFreed)} will be added back to your Available Card Limit.`
+      );
+      if (!ok) return;
+
+      unsettledInCycle.forEach(item => {
+        item.settled = true;
+      });
+      saveState(`Settled ${unsettledInCycle.length} item(s) in ${ym} — Rs. ${fmt(totalFreed)} added back to Card Limit`);
+    }
+
+    function getInstallmentPlanBase(desc) {
+      const match = String(desc || "").match(/^(.*?)\s*\(\d+\/\d+\)\s*$/);
+      return match ? match[1].trim() : null;
+    }
+
     function deleteCardRow(id) {
+      const target = state.cardLogs.find(x => x.id === id);
+      if (!target) return;
+
+      const planBase = target.category === "Installment" ? getInstallmentPlanBase(target.desc) : null;
+      if (planBase) {
+        const planItems = state.cardLogs.filter(
+          x => x.category === "Installment" && getInstallmentPlanBase(x.desc) === planBase
+        );
+        if (planItems.length > 1) {
+          const freedUnsettled = planItems
+            .filter(x => !x.settled)
+            .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+          const ok = window.confirm(
+            `Delete the ENTIRE installment plan "${planBase}" (${planItems.length} installments)?\n\n` +
+            `Unsettled limit freed: Rs. ${fmt(freedUnsettled)}`
+          );
+          if (!ok) return;
+          state.cardLogs = state.cardLogs.filter(
+            x => !(x.category === "Installment" && getInstallmentPlanBase(x.desc) === planBase)
+          );
+          saveState(`Deleted entire installment plan "${planBase}" (${planItems.length} items)`);
+          return;
+        }
+      }
+
       state.cardLogs = state.cardLogs.filter(x => x.id !== id);
-      saveState("Removed card entry");
+      saveState(`Removed "${target.desc}"`);
     }
 
     function fmt(n) {
@@ -1200,12 +1286,26 @@
       const cRows = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) === ym);
       const stmtTotal = cRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const stmtSettled = cRows.filter(x => Boolean(x.settled)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const stmtUnsettled = cRows.filter(x => !x.settled).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const stmtUnsettledRows = cRows.filter(x => !x.settled);
+      const stmtUnsettled = stmtUnsettledRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+      const settleAllBtn = document.getElementById("btnSettleAllCycle");
+      if (settleAllBtn) {
+        settleAllBtn.disabled = stmtUnsettledRows.length === 0;
+        settleAllBtn.textContent = stmtUnsettledRows.length > 0
+          ? `Settle All in Cycle (${stmtUnsettledRows.length})`
+          : `All Settled in Cycle`;
+      }
 
       document.getElementById("cLimitInfo").textContent =
         `${cardStats.totalLimit > 0 ? "Rs. " + fmt(cardStats.totalLimit) : "Not Set"} / Rs. ${fmt(cardStats.unsettledTotal)}`;
+      document.getElementById("cLimitSubInfo").textContent =
+        `Settled Total (All): Rs. ${fmt(cardStats.settledTotal)}`;
       document.getElementById("cAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
-      document.getElementById("cAvailLimit").className = `val ${cardStats.availableLimit < 0 ? "neg" : "pos"}`;
+      document.getElementById("cAvailLimit").className = `val ${cardStats.exceededAmount > 0 ? "neg" : "pos"}`;
+      document.getElementById("cAvailSubInfo").textContent = cardStats.exceededAmount > 0
+        ? `Over limit by Rs. ${fmt(cardStats.exceededAmount)} — Settle items to free limit`
+        : `Settling any item adds limit back`;
       document.getElementById("cTotalExp").textContent = `Rs. ${fmt(stmtTotal)}`;
       document.getElementById("cStmtBreakdown").textContent =
         `Settled: Rs. ${fmt(stmtSettled)} • Unsettled: Rs. ${fmt(stmtUnsettled)}`;
@@ -1232,6 +1332,39 @@
               <td class="right">${fmt(item.amount)}</td>
               <td class="right" style="white-space:nowrap;">
                 <button type="button" class="btn-settle ${isSettled ? "done" : ""}" onclick="toggleSettled(${item.id})">${isSettled ? "Unsettle" : "Settle"}</button>
+                <button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button>
+              </td>
+            </tr>
+          `;
+        });
+      }
+
+      const allUnsettled = state.cardLogs
+        .filter(x => !x.settled)
+        .slice()
+        .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      document.getElementById("lblAllUnsettledTotal").textContent =
+        `Total Unsettled: Rs. ${fmt(cardStats.unsettledTotal)} (${allUnsettled.length} items)`;
+
+      const cUnsettledBody = document.getElementById("cUnsettledBody");
+      cUnsettledBody.innerHTML = "";
+      if (allUnsettled.length === 0) {
+        cUnsettledBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No unsettled card items. Full limit is available!</td></tr>`;
+      } else {
+        allUnsettled.forEach(item => {
+          const itemCycle = item.cycle || dateToCardCycle(item.date, ym);
+          const catBadge = item.category === "Installment"
+            ? `<span class="badge-inst">Installment</span>`
+            : item.category;
+          cUnsettledBody.innerHTML += `
+            <tr>
+              <td>${itemCycle}</td>
+              <td>${item.date}</td>
+              <td>${item.desc}</td>
+              <td>${catBadge}</td>
+              <td class="right">${fmt(item.amount)}</td>
+              <td class="right" style="white-space:nowrap;">
+                <button type="button" class="btn-settle" onclick="toggleSettled(${item.id})">Settle</button>
                 <button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button>
               </td>
             </tr>
@@ -1275,7 +1408,7 @@
 
       const finalBal = sal.netSalary + extra.extraIncome - stmtTotal - extra.extraOutflow;
       document.getElementById("sumAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
-      document.getElementById("sumAvailLimit").className = `val ${cardStats.availableLimit < 0 ? "neg" : "pos"}`;
+      document.getElementById("sumAvailLimit").className = `val ${cardStats.exceededAmount > 0 ? "neg" : "pos"}`;
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(sal.netSalary)}`;
       document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
       document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
@@ -1288,7 +1421,7 @@
         <tr><td>Additional Expenses</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
         <tr><td>Finance Installments (This Cycle)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
         <tr><td>Card Total Limit / Unsettled Used</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.unsettledTotal)}</td></tr>
-        <tr><td>Available Card Limit</td><td class="right ${cardStats.availableLimit < 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
+        <tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
         <tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
       `;
     }
