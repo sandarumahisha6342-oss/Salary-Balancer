@@ -289,10 +289,8 @@
       border: 1px solid rgba(255, 255, 255, 0.35);
     }
 
-    .rule-box {
-      background: var(--accent-soft); border: 1px solid var(--border);
-      border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
-      font-size: 0.76rem; line-height: 1.45; color: var(--text);
+    .mini-note {
+      font-size: 0.73rem; color: var(--muted); margin-bottom: 10px;
     }
     .rule-alert {
       margin-top: 8px; padding: 8px 10px; border-radius: 8px;
@@ -426,10 +424,7 @@
           <span class="sub-pill" id="lblPayoutDates"></span>
         </div>
 
-        <div class="rule-box">
-          <strong>Leave & Half-Day Rules (1 → 30/31 Calendar Month):</strong>
-          Half Day = 0.5 Leave • Leave = 1.0 Leave. Even on a <strong>Half Day</strong> (e.g. arriving before <strong>11:50 AM</strong>), evening <strong>OT & Meal Allowance</strong> calculate just like a normal day from IN/OUT times. Any single leave in the month deducts <strong>Rs. 1,500</strong> from Incentive. Up to <strong>3 Half-Days (1.5)</strong> has no Basic cut; from the <strong>4th Half-Day</strong> (or > 1.5), excess hours are deducted from Basic at <code>(Basic ÷ 240) × hours</code>.
-        </div>
+        <div class="mini-note">Half-Day = 0.5 • Leave = 1.0 • Normal OT & Meal active on Half-Day</div>
 
         <div class="form-row-3">
           <label class="field">Select Date
@@ -1043,7 +1038,7 @@
         outEl.value = "";
       } else {
         if (!inEl.value) inEl.value = "07:30";
-        if (!outEl.value) outEl.value = attType === "half" ? "20:30" : "20:30";
+        if (!outEl.value) outEl.value = "20:30";
       }
       checkHalfDayCutoffHint();
     }
@@ -1058,7 +1053,7 @@
         return;
       }
       const inMin = parseMinutes(document.getElementById("otIn").value);
-      const halfStartCutoff = 11 * 60 + 50; // 11:50
+      const halfStartCutoff = 11 * 60 + 50;
 
       if (inMin !== null && inMin > halfStartCutoff) {
         alertEl.textContent = "Note: Half-day arrival is normally before 11:50 AM; evening OT & meal allowance will still calculate from IN/OUT times.";
