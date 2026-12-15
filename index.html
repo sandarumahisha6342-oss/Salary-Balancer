@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Salary & Credit Card Tracker (Existing + New Installments)</title>
+  <title>Salary, Attendance, Leave & Credit Card Tracker</title>
   <link rel="manifest" href="./manifest.json"/>
   <style>
     :root,
@@ -189,18 +189,18 @@
     html[data-mode="dark"] .status-bar { color: #86efac; }
 
     .nav-shell {
-      max-width: 1060px; margin: 12px auto 0; padding: 0 12px;
+      max-width: 1080px; margin: 12px auto 0; padding: 0 12px;
     }
     .tabs {
-      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px;
+      display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px;
       padding: 7px; background: var(--surface); border: 1px solid var(--border);
       border-radius: 14px; box-shadow: var(--shadow);
     }
     .tab-btn {
-      padding: 10px 8px; border: 1px solid transparent; background: transparent;
-      color: var(--muted); border-radius: 10px; font-weight: 700; font-size: 0.75rem;
+      padding: 10px 7px; border: 1px solid transparent; background: transparent;
+      color: var(--muted); border-radius: 10px; font-weight: 700; font-size: 0.74rem;
       cursor: pointer; transition: all 0.16s ease; text-align: center; line-height: 1.25;
-      display: flex; align-items: center; justify-content: center; gap: 5px;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
     }
     .tab-btn:hover { color: var(--text); background: var(--accent-soft); }
     .tab-btn.active {
@@ -208,7 +208,7 @@
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
     }
 
-    .container { max-width: 1060px; margin: 0 auto; padding: 12px; width: 100%; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 12px; width: 100%; }
     .panel { display: none; }
     .panel.active { display: block; }
 
@@ -229,6 +229,7 @@
     }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 12px; }
 
     .stat {
       background: var(--card); border: 1px solid var(--border); border-radius: 13px;
@@ -273,12 +274,12 @@
     }
 
     .theme-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px;
     }
     .theme-chip {
-      display: flex; align-items: center; gap: 8px; padding: 9px 11px;
+      display: flex; align-items: center; gap: 8px; padding: 10px 12px;
       border-radius: 10px; border: 1px solid var(--border); background: var(--card-2);
-      color: var(--text); font-size: 0.78rem; font-weight: 700; cursor: pointer;
+      color: var(--text); font-size: 0.8rem; font-weight: 700; cursor: pointer;
     }
     .theme-chip.active {
       border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent);
@@ -287,6 +288,19 @@
       width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
       border: 1px solid rgba(255, 255, 255, 0.35);
     }
+
+    .rule-box {
+      background: var(--accent-soft); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+      font-size: 0.76rem; line-height: 1.45; color: var(--text);
+    }
+    .rule-alert {
+      margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);
+      color: var(--red); font-size: 0.76rem; font-weight: 700; display: none;
+    }
+    html[data-mode="dark"] .rule-alert { color: #fca5a5; }
+    .rule-alert.show { display: block; }
 
     button.btn-settle-all {
       background: rgba(34,197,94,0.18); color: var(--green); border: 1px solid rgba(34,197,94,0.45);
@@ -310,11 +324,13 @@
     html[data-mode="dark"] button.btn-del { color: #fca5a5; }
 
     .table-wrap { overflow-x: auto; max-width: 100%; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; min-width: 740px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; min-width: 780px; }
     th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
     th { color: var(--muted); font-size: 0.73rem; background: var(--table-head); }
     tr.sat-row { background: var(--row-alt); }
     tr.merc-row { background: rgba(168, 85, 247, 0.14); }
+    tr.half-row { background: rgba(245, 158, 11, 0.1); }
+    tr.leave-row { background: rgba(239, 68, 68, 0.1); }
     tr.settled-row { opacity: 0.65; }
     tfoot td { font-weight: 700; background: var(--table-head); border-top: 2px solid var(--border); }
     .right { text-align: right; }
@@ -327,13 +343,19 @@
       padding: 8px 4px; border-bottom: 1px solid var(--border);
       white-space: normal; word-break: break-word; overflow-wrap: anywhere; vertical-align: middle;
     }
-    .kv-table td:first-child { width: 62%; padding-right: 8px; color: var(--text); }
-    .kv-table td.right { width: 38%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
+    .kv-table td:first-child { width: 60%; padding-right: 8px; color: var(--text); }
+    .kv-table td.right { width: 40%; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }
     .kv-table tr.tot td { font-weight: 800; border-top: 2px solid var(--border); font-size: 0.86rem; padding-top: 10px; }
 
     .badge-sat { background: var(--accent-soft); color: var(--accent); padding: 2px 6px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
     .badge-merc { background: rgba(168,85,247,0.2); color: var(--purple); padding: 2px 6px; border-radius: 6px; font-size: 0.7rem; font-weight: 700; }
     html[data-mode="dark"] .badge-merc { color: #d8b4fe; }
+    .badge-half { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
+    html[data-mode="dark"] .badge-half { color: #fcd34d; }
+    .badge-leave { background: rgba(239,68,68,0.18); color: var(--red); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
+    html[data-mode="dark"] .badge-leave { color: #fca5a5; }
+    .badge-work { background: rgba(34,197,94,0.18); color: var(--green); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
+    html[data-mode="dark"] .badge-work { color: #86efac; }
     .badge-unsettled { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     html[data-mode="dark"] .badge-unsettled { color: #fcd34d; }
     .badge-settled { background: rgba(34,197,94,0.18); color: var(--green); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
@@ -353,14 +375,15 @@
     }
     .inst-box.show { display: block; }
 
-    @media (max-width: 720px) {
+    @media (max-width: 820px) {
       .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
-    @media (max-width: 460px) {
+    @media (max-width: 480px) {
       .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-row-2, .form-row-3 { grid-template-columns: 1fr; }
       .kv-table { font-size: 0.75rem; }
-      .kv-table td:first-child { width: 58%; }
-      .kv-table td.right { width: 42%; font-size: 0.74rem; }
+      .kv-table td:first-child { width: 56%; }
+      .kv-table td.right { width: 44%; font-size: 0.73rem; }
     }
   </style>
 </head>
@@ -368,8 +391,8 @@
   <header>
     <div class="top-row">
       <div>
-        <h1>SALARY + CREDIT & EXPENSES</h1>
-        <p>Salary 11→10 (Inc 10th • Sal 25th) • Card 06→06 • Extra Income, Expenses & Finance</p>
+        <h1>SALARY + ATTENDANCE, LEAVE & CREDIT</h1>
+        <p>Salary 11→10 (Inc 10th • Sal 25th) • Leave/Half-Day 1→30/31 • Card 06→06</p>
       </div>
       <div class="header-controls">
         <button type="button" class="btn-mode" id="btnModeToggle" onclick="toggleColorMode()">Light Mode</button>
@@ -383,29 +406,43 @@
   <nav class="nav-shell" aria-label="Main sections">
     <div class="tabs">
       <button class="tab-btn active" id="btn-ot" onclick="openTab('ot', this)">1. Salary & OT</button>
-      <button class="tab-btn" id="btn-data" onclick="openTab('data', this)">2. DATA & Themes</button>
+      <button class="tab-btn" id="btn-data" onclick="openTab('data', this)">2. DATA & Leave</button>
       <button class="tab-btn" id="btn-card" onclick="openTab('card', this)">3. Credit & Exp</button>
       <button class="tab-btn" id="btn-summary" onclick="openTab('summary', this)">4. Balance</button>
       <button class="tab-btn" id="btn-extra" onclick="openTab('extra', this)">5. Extra Inc & Exp</button>
+      <button class="tab-btn" id="btn-settings" onclick="openTab('settings', this)">6. Settings</button>
     </div>
   </nav>
 
   <div class="container">
+    <!-- TAB 1: SALARY, ATTENDANCE & OT -->
     <section id="tab-ot" class="panel active">
       <div class="card">
         <div class="card-head-row">
           <div>
-            <h3>Salary Range: <span id="lblDateRange"></span></h3>
-            <div class="sub-pill" id="lblPayoutDates"></div>
+            <h3>Attendance, Half-Day & Leave Entry</h3>
+            <div class="sub-pill" id="lblAttendanceMonth"></div>
           </div>
-          <button type="button" class="btn-sub" onclick="generateCycleDays()">Auto-Fill 11 → 10 Days</button>
+          <span class="sub-pill" id="lblPayoutDates"></span>
         </div>
 
-        <div class="form-row-2">
-          <label class="field">Date
+        <div class="rule-box">
+          <strong>Leave & Half-Day Rules (1 → 30/31 Calendar Month):</strong>
+          Half Day = 0.5 Leave (4h) • Leave = 1.0 Leave (8h). Cutoff for morning half day is <strong>11:30 AM</strong> (must clock out by <strong>11:50 AM</strong>; leaving at 11:30 AM = 4h). Any single leave in the month deducts <strong>Rs. 1,500</strong> from Incentive. Up to <strong>3 Half-Days (1.5)</strong> has no Basic cut; from the <strong>4th Half-Day</strong> (or > 1.5), excess hours are deducted from Basic at <code>(Basic ÷ 240) × hours</code>.
+        </div>
+
+        <div class="form-row-3">
+          <label class="field">Select Date
             <input type="date" id="otDate" onchange="onDateChange()" />
           </label>
-          <label class="field">Day / Detected Type
+          <label class="field">Attendance Status
+            <select id="otAttType" onchange="onAttTypeChange()">
+              <option value="work">Full Work Day</option>
+              <option value="half">Half Day (0.5 Leave • 4h)</option>
+              <option value="leave">Full Leave (1.0 Leave • 8h)</option>
+            </select>
+          </label>
+          <label class="field">Day / Holiday Rule
             <select id="otDayMode">
               <option value="auto">Auto (Weekday / Saturday)</option>
               <option value="mercantile">Mercantile Holiday (3x OT)</option>
@@ -417,35 +454,71 @@
 
         <div class="form-row-2">
           <label class="field">IN TIME
-            <input type="time" id="otIn" value="07:30" />
+            <input type="time" id="otIn" value="07:30" onchange="checkHalfDayCutoffHint()" />
           </label>
           <label class="field">OUT TIME
-            <input type="time" id="otOut" value="20:30" />
+            <input type="time" id="otOut" value="20:30" onchange="checkHalfDayCutoffHint()" />
           </label>
         </div>
 
+        <div id="halfDayAlert" class="rule-alert"></div>
+
         <div style="margin-top:12px;">
-          <button type="button" class="btn btn-primary" onclick="saveOtRow()">Save / Update Day</button>
+          <button type="button" class="btn btn-primary" onclick="saveOtRow()">Save / Update Selected Day</button>
+        </div>
+      </div>
+
+      <!-- LEAVE BALANCE & ENTITLEMENT SUMMARY -->
+      <div class="card">
+        <div class="card-head-row">
+          <h3>Leave Entitlement, Balance & Accrual (Based on Join Date)</h3>
+          <span class="sub-pill" id="lblJoinAccrualInfo"></span>
+        </div>
+        <div class="grid-4" style="margin-bottom:0;">
+          <div class="stat">
+            <div class="lbl">Earned / Entitled Leaves</div>
+            <div class="val pos" id="lvEarnedVal">0.0</div>
+            <div class="sub-val" id="lvEarnedSub">Set Join Date in DATA tab</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">Already Taken + Used</div>
+            <div class="val warn" id="lvUsedVal">0.0</div>
+            <div class="sub-val" id="lvUsedSub">Prior: 0.0 • Tracker: 0.0</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">Remaining Leave Balance</div>
+            <div class="val pos" id="lvRemVal">0.0</div>
+            <div class="sub-val" id="lvRemSub">Available balance</div>
+          </div>
+          <div class="stat">
+            <div class="lbl">Month Leaves (1 → 30/31)</div>
+            <div class="val" id="lvMonthVal">0.0</div>
+            <div class="sub-val" id="lvMonthSub">Inc Cut: Rs. 0.00 • No-Pay: Rs. 0.00</div>
+          </div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Daily OT Calculation Table</h3>
+        <div class="card-head-row">
+          <h3>Daily Attendance & OT Table (<span id="lblDateRange"></span>)</h3>
+          <button type="button" class="btn-sub" onclick="generateCycleDays()">Auto-Fill 11 → 10 Days</button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Day / Rule</th>
+                <th>Status / Rule</th>
                 <th>IN</th>
                 <th>OUT</th>
-                <th class="right">Total (H)</th>
+                <th class="right">Leave Eq</th>
+                <th class="right">OT (H)</th>
                 <th class="right">Normal</th>
                 <th class="right">Double</th>
                 <th class="right">Triple</th>
                 <th class="right">Meal (Rs)</th>
                 <th class="right">Day Wage</th>
-                <th class="right">Total (Rs)</th>
+                <th class="right">OT + Meal</th>
                 <th></th>
               </tr>
             </thead>
@@ -457,7 +530,7 @@
 
       <div class="grid-2">
         <div class="card">
-          <h3>Gross Salary</h3>
+          <h3>Gross Salary & Leave Adjustments</h3>
           <table class="kv-table" id="grossTable"></table>
         </div>
         <div>
@@ -466,7 +539,7 @@
             <table class="kv-table" id="bankTable"></table>
           </div>
           <div class="card">
-            <h3>Employee Deductions</h3>
+            <h3>Employee Deductions (Incl. No-Pay)</h3>
             <table class="kv-table" id="dedTable"></table>
           </div>
           <div class="card">
@@ -477,25 +550,36 @@
       </div>
     </section>
 
+    <!-- TAB 2: DATA & LEAVE ENTITLEMENTS -->
     <section id="tab-data" class="panel">
       <div class="card">
-        <div class="card-head-row">
-          <h3>Appearance, Mode & Theme Customization</h3>
-          <button type="button" class="btn-sub" id="btnCardModeSwitch" onclick="toggleColorMode()">Switch to Light Mode</button>
+        <h3>Join Date & Leave Entitlement Settings</h3>
+        <div class="grid-2" style="gap:10px;">
+          <label class="field">Date Joined Work (Start Date)
+            <input type="date" id="cfgJoinDate" />
+          </label>
+          <label class="field">Leave Accrual / Renewal Rule
+            <select id="cfgAccrualMode">
+              <option value="anniversary">Every 12 Months from Join Date</option>
+              <option value="monthly_prorated">Monthly Earned (Annual ÷ 12 per Completed Month)</option>
+              <option value="fixed_full">Fixed Full Entitlement</option>
+            </select>
+          </label>
+          <label class="field">Annual Leave Entitlement (Days)
+            <input type="number" step="0.5" min="0" id="cfgAnnualLeave" />
+          </label>
+          <label class="field">Already Taken Leaves (Prior / Before Tracker)
+            <input type="number" step="0.5" min="0" id="cfgPriorTakenLeave" />
+          </label>
+          <label class="field">Single Leave Incentive Deduction (Rs.)
+            <input type="number" step="0.01" min="0" id="cfgLeaveIncCut" />
+          </label>
+          <label class="field">No-Pay Basic Threshold (3 Half-Days = 1.5; 4th Half-Day Cuts)
+            <input type="number" step="0.5" min="0" id="cfgNoPayThreshold" />
+          </label>
         </div>
-        <div class="theme-grid">
-          <button type="button" class="theme-chip active" id="theme-ocean" onclick="setThemePreset('ocean')">
-            <span class="swatch" style="background:#38bdf8;"></span>Ocean Blue
-          </button>
-          <button type="button" class="theme-chip" id="theme-emerald" onclick="setThemePreset('emerald')">
-            <span class="swatch" style="background:#34d399;"></span>Emerald
-          </button>
-          <button type="button" class="theme-chip" id="theme-purple" onclick="setThemePreset('purple')">
-            <span class="swatch" style="background:#c084fc;"></span>Royal Purple
-          </button>
-          <button type="button" class="theme-chip" id="theme-amber" onclick="setThemePreset('amber')">
-            <span class="swatch" style="background:#fbbf24;"></span>Warm Amber
-          </button>
+        <div style="margin-top:14px;">
+          <button type="button" class="btn btn-primary" onclick="saveSettings()">Save DATA & Leave Settings</button>
         </div>
       </div>
 
@@ -520,6 +604,9 @@
           <label class="field">Late Time Deduction (Rs.)
             <input type="number" id="cfgLate" />
           </label>
+          <label class="field">Hourly Rate (Basic ÷ 240)
+            <input type="text" id="rateHourBase" readonly />
+          </label>
           <label class="field">Normal OT Rate (Basic/240×1.5)
             <input type="text" id="rateNorm" readonly />
           </label>
@@ -537,11 +624,12 @@
           </label>
         </div>
         <div style="margin-top:14px;">
-          <button type="button" class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+          <button type="button" class="btn btn-primary" onclick="saveSettings()">Save Salary Settings</button>
         </div>
       </div>
     </section>
 
+    <!-- TAB 3: CREDIT & EXP -->
     <section id="tab-card" class="panel">
       <div class="card">
         <h3>Credit Card Limit Control (Editable Anytime)</h3>
@@ -665,6 +753,7 @@
       </div>
     </section>
 
+    <!-- TAB 4: BALANCE -->
     <section id="tab-summary" class="panel">
       <div class="grid-3">
         <div class="stat">
@@ -682,7 +771,7 @@
       </div>
 
       <div class="card">
-        <h3>Cycle & Card Limit Breakdown</h3>
+        <h3>Cycle, Leave & Card Limit Breakdown</h3>
         <table class="kv-table" id="linkedBreakdownTable"></table>
       </div>
 
@@ -697,6 +786,7 @@
       </div>
     </section>
 
+    <!-- TAB 5: EXTRA INC & EXP -->
     <section id="tab-extra" class="panel">
       <div class="grid-3">
         <div class="stat">
@@ -780,10 +870,41 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB 6: SETTINGS (THEMES & DARK/LIGHT MODE) -->
+    <section id="tab-settings" class="panel">
+      <div class="card">
+        <div class="card-head-row">
+          <h3>Dark / Light Mode</h3>
+          <button type="button" class="btn-sub" id="btnCardModeSwitch" onclick="toggleColorMode()">Switch to Light Mode</button>
+        </div>
+        <p style="margin:0; font-size:0.78rem; color:var(--muted);">
+          Choose Dark Mode for low-light comfort or Light Mode for daytime clarity. Saved automatically on this device.
+        </p>
+      </div>
+
+      <div class="card">
+        <h3>Color Theme Presets</h3>
+        <div class="theme-grid">
+          <button type="button" class="theme-chip active" id="theme-ocean" onclick="setThemePreset('ocean')">
+            <span class="swatch" style="background:#38bdf8;"></span>Ocean Blue
+          </button>
+          <button type="button" class="theme-chip" id="theme-emerald" onclick="setThemePreset('emerald')">
+            <span class="swatch" style="background:#34d399;"></span>Emerald
+          </button>
+          <button type="button" class="theme-chip" id="theme-purple" onclick="setThemePreset('purple')">
+            <span class="swatch" style="background:#c084fc;"></span>Royal Purple
+          </button>
+          <button type="button" class="theme-chip" id="theme-amber" onclick="setThemePreset('amber')">
+            <span class="swatch" style="background:#fbbf24;"></span>Warm Amber
+          </button>
+        </div>
+      </div>
+    </section>
   </div>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_v3";
+    const STORAGE_KEY = "salary_card_inst_limit_v5";
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     let memoryBackup = null;
 
@@ -803,6 +924,13 @@
     function getTodayIso() {
       const now = new Date();
       return fmtIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    }
+
+    function parseMinutes(hhmm) {
+      if (!hhmm || !hhmm.includes(":")) return null;
+      const [h, m] = hhmm.split(":").map(Number);
+      if (isNaN(h) || isNaN(m)) return null;
+      return h * 60 + m;
     }
 
     function getCycleInfo(ym) {
@@ -861,6 +989,11 @@
       }
     }
 
+    function dateToCalendarMonth(dateStr, fallbackYm) {
+      if (!dateStr || dateStr.length < 7) return fallbackYm;
+      return dateStr.slice(0, 7);
+    }
+
     function applyAppearance() {
       const mode = state.settings.colorMode === "light" ? "light" : "dark";
       const validThemes = ["ocean", "emerald", "purple", "amber"];
@@ -898,6 +1031,50 @@
         amber: "Warm Amber"
       };
       saveState(`Applied ${names[preset] || preset} theme`);
+    }
+
+    function onAttTypeChange() {
+      const attType = document.getElementById("otAttType").value;
+      const inEl = document.getElementById("otIn");
+      const outEl = document.getElementById("otOut");
+      if (attType === "leave") {
+        inEl.value = "";
+        outEl.value = "";
+      } else if (attType === "half") {
+        if (!inEl.value) inEl.value = "07:30";
+        if (!outEl.value || parseMinutes(outEl.value) > parseMinutes("11:50")) {
+          outEl.value = "11:30";
+        }
+      } else {
+        if (!inEl.value) inEl.value = "07:30";
+        if (!outEl.value || parseMinutes(outEl.value) <= parseMinutes("12:00")) {
+          outEl.value = "20:30";
+        }
+      }
+      checkHalfDayCutoffHint();
+    }
+
+    function checkHalfDayCutoffHint() {
+      const attType = document.getElementById("otAttType").value;
+      const alertEl = document.getElementById("halfDayAlert");
+      if (!alertEl) return;
+      if (attType !== "half") {
+        alertEl.classList.remove("show");
+        alertEl.textContent = "";
+        return;
+      }
+      const inMin = parseMinutes(document.getElementById("otIn").value);
+      const outMin = parseMinutes(document.getElementById("otOut").value);
+      const cutoffMin = 11 * 60 + 50; // 11:50
+      const halfStartCutoff = 11 * 60 + 30; // 11:30
+
+      if (inMin !== null && inMin <= halfStartCutoff && outMin !== null && outMin > cutoffMin) {
+        alertEl.textContent = "Half-Day Cutoff Warning: Morning shift (IN ≤ 11:30) must clock out by 11:50 AM (or leave by 11:30 AM for 4h).";
+        alertEl.classList.add("show");
+      } else {
+        alertEl.classList.remove("show");
+        alertEl.textContent = "";
+      }
     }
 
     function toggleInstallmentBox() {
@@ -977,6 +1154,7 @@
       selectEl.options[0].text = dayIdx === 6
         ? `${dayName} • Saturday Rule (Auto)`
         : `${dayName} • Weekday Rule (Auto)`;
+      checkHalfDayCutoffHint();
     }
 
     function showStatus(msg) {
@@ -997,6 +1175,12 @@
         meal: 400,
         stamp: 25,
         late: 700,
+        joinDate: "",
+        accrualMode: "anniversary",
+        annualLeave: 14,
+        priorTakenLeave: 0,
+        leaveIncCut: 1500,
+        noPayThreshold: 1.5,
         colorMode: "dark",
         themePreset: "ocean"
       },
@@ -1071,12 +1255,14 @@
 
     function getRates() {
       const b = Number(state.settings.basic) || 0;
+      const hourBase = b / 240;
       return {
-        norm: (b / 240) * 1.5,
-        dbl: (b / 240) * 2,
-        trp: (b / 240) * 3,
-        dwSat: ((b / 240) * 8) / 2,
-        dwFull: (b / 240) * 8
+        hourBase,
+        norm: hourBase * 1.5,
+        dbl: hourBase * 2,
+        trp: hourBase * 3,
+        dwSat: (hourBase * 8) / 2,
+        dwFull: hourBase * 8
       };
     }
 
@@ -1086,18 +1272,33 @@
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       const dayIdx = d.getDay();
       const dayName = DAYS[dayIdx];
+      const attType = row.attType || "work";
 
       const isMerc = row.dayMode === "mercantile";
       const isSat = !isMerc && (row.dayMode === "sat" ? true : (row.dayMode === "weekday" ? false : dayIdx === 6));
 
-      if (!row.inTime || !row.outTime) {
-        return { dayName, isSat, isMerc, totalH: 0, norm: 0, dbl: 0, trp: 0, meal: 0, dw: 0, totalRs: 0 };
+      const leaveEq = attType === "leave" ? 1 : (attType === "half" ? 0.5 : 0);
+
+      if (attType === "leave" || !row.inTime || !row.outTime) {
+        return {
+          dayName, isSat, isMerc, attType, leaveEq,
+          totalH: 0, norm: 0, dbl: 0, trp: 0, meal: 0, dw: 0, totalRs: 0
+        };
       }
 
       const [h1, m1] = row.inTime.split(":").map(Number);
       const [h2, m2] = row.outTime.split(":").map(Number);
       let diffH = (h2 + (m2 || 0) / 60) - (h1 + (m1 || 0) / 60);
       if (diffH < 0) diffH += 24;
+
+      const inMin = h1 * 60 + (m1 || 0);
+      const outMin = h2 * 60 + (m2 || 0);
+      if (attType === "half" && inMin <= 11 * 60 + 30 && outMin <= 12 * 60) {
+        return {
+          dayName, isSat, isMerc, attType, leaveEq,
+          totalH: 0, norm: 0, dbl: 0, trp: 0, meal: 0, dw: 0, totalRs: 0
+        };
+      }
 
       let norm = 0, dbl = 0, trp = 0, meal = 0, dw = 0;
 
@@ -1120,32 +1321,132 @@
 
       const totalRs = meal + dw + (norm * rates.norm) + (dbl * rates.dbl) + (trp * rates.trp);
       return {
-        dayName, isSat, isMerc,
+        dayName, isSat, isMerc, attType, leaveEq,
         totalH: norm + dbl + trp, norm, dbl, trp, meal, dw, totalRs
+      };
+    }
+
+    function computeCalendarMonthLeaveImpact(calYm) {
+      const rowsInCalMonth = state.otLogs.filter(x => dateToCalendarMonth(x.date, calYm) === calYm);
+      let leaveCount = 0;
+      let halfDayCount = 0;
+      let totalLeaveEq = 0;
+
+      rowsInCalMonth.forEach(r => {
+        const t = r.attType || "work";
+        if (t === "leave") {
+          leaveCount += 1;
+          totalLeaveEq += 1;
+        } else if (t === "half") {
+          halfDayCount += 1;
+          totalLeaveEq += 0.5;
+        }
+      });
+
+      // Any single leave in the calendar month deducts incentive cut (default Rs. 1,500)
+      const incCutPerLeave = Number(state.settings.leaveIncCut) || 0;
+      const incentiveDeduction = leaveCount >= 1 ? incCutPerLeave : 0;
+
+      // Basic cut rule: up to 3 half-days (1.5) has NO Basic deduction.
+      // Only when totalLeaveEq > threshold (default 1.5, i.e., 4th half-day = 2.0 or more) does Basic get cut:
+      // 1 half-day above threshold = 4h, 1 full leave above threshold = 8h, rate = Basic / 240
+      const threshold = Number(state.settings.noPayThreshold) || 0;
+      const rates = getRates();
+      let noPayHours = 0;
+      let noPayAmount = 0;
+
+      if (totalLeaveEq > threshold) {
+        const excessEq = Number((totalLeaveEq - threshold).toFixed(4));
+        noPayHours = Number((excessEq * 8).toFixed(2));
+        noPayAmount = noPayHours * rates.hourBase;
+      }
+
+      return {
+        calYm, leaveCount, halfDayCount, totalLeaveEq,
+        incentiveDeduction, noPayHours, noPayAmount
+      };
+    }
+
+    function computeLeaveEntitlementStats() {
+      const joinStr = state.settings.joinDate;
+      const annualEnt = Number(state.settings.annualLeave) || 0;
+      const priorTaken = Number(state.settings.priorTakenLeave) || 0;
+      const mode = state.settings.accrualMode || "anniversary";
+
+      const trackerUsed = state.otLogs.reduce((sum, r) => {
+        const t = r.attType || "work";
+        if (t === "leave") return sum + 1;
+        if (t === "half") return sum + 0.5;
+        return sum;
+      }, 0);
+
+      let earned = annualEnt;
+      let nextMilestoneText = "Fixed entitlement";
+
+      if (joinStr) {
+        const [jy, jm, jd] = joinStr.split("-").map(Number);
+        const joinDt = new Date(jy, jm - 1, jd);
+        const now = new Date();
+        const todayDt = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+        if (todayDt >= joinDt) {
+          let completedMonths = (todayDt.getFullYear() - joinDt.getFullYear()) * 12 + (todayDt.getMonth() - joinDt.getMonth());
+          if (todayDt.getDate() < joinDt.getDate()) {
+            completedMonths -= 1;
+          }
+          completedMonths = Math.max(0, completedMonths);
+          const completedYears = Math.floor(completedMonths / 12);
+
+          if (mode === "anniversary") {
+            earned = completedYears * annualEnt;
+            const nextAnniv = fmtIso(jy + completedYears + 1, jm, jd);
+            nextMilestoneText = `Completed ${completedYears} yr(s) • Next renewal: ${nextAnniv}`;
+          } else if (mode === "monthly_prorated") {
+            earned = Number(((annualEnt / 12) * completedMonths).toFixed(2));
+            const nextMoDt = fmtIso(jy, jm + completedMonths + 1, jd);
+            nextMilestoneText = `${completedMonths} mo(s) worked • Next accrual: ${nextMoDt}`;
+          } else {
+            earned = annualEnt;
+            nextMilestoneText = `Joined ${joinStr} (${completedMonths} mo worked)`;
+          }
+        } else {
+          earned = 0;
+          nextMilestoneText = `Starts on ${joinStr}`;
+        }
+      } else {
+        nextMilestoneText = "Set Date Joined in DATA tab";
+      }
+
+      const totalTaken = Number((priorTaken + trackerUsed).toFixed(2));
+      const remainingBalance = Number((earned - totalTaken).toFixed(2));
+
+      return {
+        joinStr, earned, priorTaken, trackerUsed, totalTaken, remainingBalance, nextMilestoneText
       };
     }
 
     function saveOtRow() {
       const ym = document.getElementById("periodSelect").value;
       const date = document.getElementById("otDate").value || getTodayIso();
+      const attType = document.getElementById("otAttType").value;
       const dayMode = document.getElementById("otDayMode").value;
-      const inTime = document.getElementById("otIn").value;
-      const outTime = document.getElementById("otOut").value;
+      const inTime = attType === "leave" ? "" : document.getElementById("otIn").value;
+      const outTime = attType === "leave" ? "" : document.getElementById("otOut").value;
       const cycle = dateToSalaryCycle(date, ym);
 
       const idx = state.otLogs.findIndex(x => x.date === date);
       if (idx >= 0) {
-        state.otLogs[idx] = { ...state.otLogs[idx], cycle, date, dayMode, inTime, outTime };
+        state.otLogs[idx] = { ...state.otLogs[idx], cycle, date, attType, dayMode, inTime, outTime };
       } else {
-        state.otLogs.push({ id: Date.now(), cycle, date, dayMode, inTime, outTime });
+        state.otLogs.push({ id: Date.now(), cycle, date, attType, dayMode, inTime, outTime });
       }
       state.otLogs.sort((a, b) => a.date.localeCompare(b.date));
-      saveState(`Saved OT log for ${date}`);
+      saveState(`Saved ${attType.toUpperCase()} for ${date}`);
     }
 
     function deleteOtRow(id) {
       state.otLogs = state.otLogs.filter(x => x.id !== id);
-      saveState("Removed OT row");
+      saveState("Removed attendance row");
     }
 
     function generateCycleDays() {
@@ -1154,7 +1455,7 @@
       dates.forEach((dt, idx) => {
         const exists = state.otLogs.some(x => x.cycle === ym && x.date === dt);
         if (!exists) {
-          state.otLogs.push({ id: Date.now() + idx, cycle: ym, date: dt, dayMode: "auto", inTime: "", outTime: "" });
+          state.otLogs.push({ id: Date.now() + idx, cycle: ym, date: dt, attType: "work", dayMode: "auto", inTime: "", outTime: "" });
         }
       });
       state.otLogs.sort((a, b) => a.date.localeCompare(b.date));
@@ -1164,38 +1465,44 @@
     function computeCycleSalary(ym) {
       const rows = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) === ym);
       const rates = getRates();
-      let sumH = 0, sumNorm = 0, sumDbl = 0, sumTrp = 0, sumMeal = 0, sumDw = 0, sumTotRs = 0;
+      let sumH = 0, sumNorm = 0, sumDbl = 0, sumTrp = 0, sumMeal = 0, sumDw = 0, sumTotRs = 0, sumLeaveEq = 0;
 
       const computedRows = rows.map(r => {
         const c = calcOtRow(r);
         sumH += c.totalH; sumNorm += c.norm; sumDbl += c.dbl; sumTrp += c.trp;
-        sumMeal += c.meal; sumDw += c.dw; sumTotRs += c.totalRs;
+        sumMeal += c.meal; sumDw += c.dw; sumTotRs += c.totalRs; sumLeaveEq += c.leaveEq;
         return { row: r, c };
       });
 
+      const calMonth = ym;
+      const leaveImpact = computeCalendarMonthLeaveImpact(calMonth);
+
       const otOnlyValue = (sumNorm * rates.norm) + (sumDbl * rates.dbl) + (sumTrp * rates.trp);
       const basic = Number(state.settings.basic) || 0;
-      const incentive = Number(state.settings.incentive) || 0;
+      const rawIncentive = Number(state.settings.incentive) || 0;
+      const effectiveIncentive = Math.max(0, rawIncentive - leaveImpact.incentiveDeduction);
       const allow = Number(state.settings.allow) || 0;
-      const grossTotal = basic + incentive + otOnlyValue + allow + sumMeal + sumDw;
+      const grossTotal = basic + effectiveIncentive + otOnlyValue + allow + sumMeal + sumDw;
 
       const stamp = Number(state.settings.stamp) || 0;
       const late = Number(state.settings.late) || 0;
       const epfEmp = basic * 0.08;
-      const dedTotal = stamp + late + epfEmp;
+      const noPayAmount = leaveImpact.noPayAmount;
+      const dedTotal = stamp + late + epfEmp + noPayAmount;
 
-      const bank10 = incentive;
-      const bank25 = grossTotal - dedTotal - incentive;
+      const bank10 = effectiveIncentive;
+      const bank25 = grossTotal - dedTotal - effectiveIncentive;
       const netSalary = bank10 + bank25;
 
       const epfEmpr = basic * 0.12;
       const etfEmpr = basic * 0.03;
 
       return {
-        computedRows, sumH, sumNorm, sumDbl, sumTrp, sumMeal, sumDw, sumTotRs,
-        otOnlyValue, basic, incentive, allow, grossTotal,
-        stamp, late, epfEmp, dedTotal,
-        bank10, bank25, netSalary, epfEmpr, etfEmpr
+        computedRows, sumH, sumNorm, sumDbl, sumTrp, sumMeal, sumDw, sumTotRs, sumLeaveEq,
+        otOnlyValue, basic, rawIncentive, effectiveIncentive, allow, grossTotal,
+        stamp, late, epfEmp, noPayAmount, dedTotal,
+        bank10, bank25, netSalary, epfEmpr, etfEmpr,
+        leaveImpact
       };
     }
 
@@ -1440,6 +1747,7 @@
 
     function previewRates() {
       const b = parseFloat(document.getElementById("cfgBasic").value) || 0;
+      document.getElementById("rateHourBase").value = fmt(b / 240);
       document.getElementById("rateNorm").value = fmt((b / 240) * 1.5);
       document.getElementById("rateDbl").value = fmt((b / 240) * 2);
       document.getElementById("rateTrp").value = fmt((b / 240) * 3);
@@ -1454,7 +1762,13 @@
       state.settings.meal = parseFloat(document.getElementById("cfgMeal").value) || 0;
       state.settings.stamp = parseFloat(document.getElementById("cfgStamp").value) || 0;
       state.settings.late = parseFloat(document.getElementById("cfgLate").value) || 0;
-      saveState("Saved salary settings");
+      state.settings.joinDate = document.getElementById("cfgJoinDate").value || "";
+      state.settings.accrualMode = document.getElementById("cfgAccrualMode").value || "anniversary";
+      state.settings.annualLeave = parseFloat(document.getElementById("cfgAnnualLeave").value) || 0;
+      state.settings.priorTakenLeave = parseFloat(document.getElementById("cfgPriorTakenLeave").value) || 0;
+      state.settings.leaveIncCut = parseFloat(document.getElementById("cfgLeaveIncCut").value) || 0;
+      state.settings.noPayThreshold = parseFloat(document.getElementById("cfgNoPayThreshold").value) || 0;
+      saveState("Saved DATA, Leave & Salary settings");
     }
 
     function renderAll() {
@@ -1462,6 +1776,7 @@
       const info = getCycleInfo(ym);
 
       document.getElementById("lblDateRange").textContent = `${info.salStart} → ${info.salEnd}`;
+      document.getElementById("lblAttendanceMonth").textContent = `Leave/Half-Day Month: ${ym}-01 → ${ym} (1–30/31)`;
       document.getElementById("lblPayoutDates").textContent = `Incentive Pay: ${info.incPayDate} • Salary Pay: ${info.mainPayDate}`;
       document.getElementById("lblCardRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
       document.getElementById("lblCardListRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
@@ -1475,29 +1790,60 @@
       document.getElementById("cfgMeal").value = state.settings.meal;
       document.getElementById("cfgStamp").value = state.settings.stamp;
       document.getElementById("cfgLate").value = state.settings.late;
+      document.getElementById("cfgJoinDate").value = state.settings.joinDate || "";
+      document.getElementById("cfgAccrualMode").value = state.settings.accrualMode || "anniversary";
+      document.getElementById("cfgAnnualLeave").value = state.settings.annualLeave;
+      document.getElementById("cfgPriorTakenLeave").value = state.settings.priorTakenLeave;
+      document.getElementById("cfgLeaveIncCut").value = state.settings.leaveIncCut;
+      document.getElementById("cfgNoPayThreshold").value = state.settings.noPayThreshold;
       document.getElementById("cardLimitInput").value = state.settings.cardLimit || "";
       previewRates();
       updateInstPreview();
       updateExtraFinPreview();
+      checkHalfDayCutoffHint();
 
       const sal = computeCycleSalary(ym);
+      const lvStats = computeLeaveEntitlementStats();
+      const lvMonth = sal.leaveImpact;
+
+      document.getElementById("lblJoinAccrualInfo").textContent = lvStats.nextMilestoneText;
+      document.getElementById("lvEarnedVal").textContent = lvStats.earned.toFixed(1);
+      document.getElementById("lvEarnedSub").textContent = `Annual Entitlement: ${Number(state.settings.annualLeave || 0).toFixed(1)}`;
+      document.getElementById("lvUsedVal").textContent = lvStats.totalTaken.toFixed(1);
+      document.getElementById("lvUsedSub").textContent = `Prior: ${lvStats.priorTaken.toFixed(1)} • Tracker: ${lvStats.trackerUsed.toFixed(1)}`;
+      document.getElementById("lvRemVal").textContent = lvStats.remainingBalance.toFixed(1);
+      document.getElementById("lvRemVal").className = `val ${lvStats.remainingBalance < 0 ? "neg" : "pos"}`;
+      document.getElementById("lvRemSub").textContent = lvStats.remainingBalance < 0 ? "Exceeded earned balance" : "Available balance";
+      document.getElementById("lvMonthVal").textContent = `${lvMonth.totalLeaveEq.toFixed(1)} (${lvMonth.leaveCount}L / ${lvMonth.halfDayCount}H)`;
+      document.getElementById("lvMonthSub").textContent =
+        `Inc Cut: Rs. ${fmt(lvMonth.incentiveDeduction)} • No-Pay (${lvMonth.noPayHours.toFixed(1)}h): Rs. ${fmt(lvMonth.noPayAmount)}`;
+
       const otBody = document.getElementById("otBody");
       otBody.innerHTML = "";
 
       if (sal.computedRows.length === 0) {
-        otBody.innerHTML = `<tr><td colspan="12" style="color:var(--muted); text-align:center; padding:14px;">No records in ${info.salStart} → ${info.salEnd}. Tap "Auto-Fill 11 → 10 Days" or add a day above.</td></tr>`;
+        otBody.innerHTML = `<tr><td colspan="13" style="color:var(--muted); text-align:center; padding:14px;">No records in ${info.salStart} → ${info.salEnd}. Select a date above or tap "Auto-Fill 11 → 10 Days".</td></tr>`;
       } else {
         sal.computedRows.forEach(({ row, c }) => {
-          const cls = c.isMerc ? "merc-row" : (c.isSat ? "sat-row" : "");
-          const badge = c.isMerc
-            ? `<span class="badge-merc">${row.date} (${c.dayName} • 3x)</span>`
-            : (c.isSat ? `<span class="badge-sat">${row.date} (${c.dayName} • Sat)</span>` : `${row.date} (${c.dayName})`);
+          const attBadge = c.attType === "leave"
+            ? `<span class="badge-leave">LEAVE (1.0)</span>`
+            : (c.attType === "half"
+                ? `<span class="badge-half">HALF DAY (0.5)</span>`
+                : `<span class="badge-work">WORK</span>`);
+          const ruleBadge = c.isMerc
+            ? `<span class="badge-merc">3x</span>`
+            : (c.isSat ? `<span class="badge-sat">Sat</span>` : `${c.dayName}`);
+          const rowCls = c.attType === "leave"
+            ? "leave-row"
+            : (c.attType === "half" ? "half-row" : (c.isMerc ? "merc-row" : (c.isSat ? "sat-row" : "")));
+
           otBody.innerHTML += `
-            <tr class="${cls}">
+            <tr class="${rowCls}">
               <td>${row.date}</td>
-              <td>${badge}</td>
+              <td>${attBadge} ${ruleBadge}</td>
               <td>${row.inTime || "-"}</td>
               <td>${row.outTime || "-"}</td>
+              <td class="right">${c.leaveEq.toFixed(1)}</td>
               <td class="right">${c.totalH.toFixed(2)}</td>
               <td class="right">${c.norm.toFixed(2)}</td>
               <td class="right">${c.dbl.toFixed(2)}</td>
@@ -1514,6 +1860,7 @@
       document.getElementById("otFoot").innerHTML = `
         <tr>
           <td colspan="4">TOTAL (${info.salStart} → ${info.salEnd})</td>
+          <td class="right">${sal.sumLeaveEq.toFixed(1)}</td>
           <td class="right">${sal.sumH.toFixed(2)}</td>
           <td class="right">${sal.sumNorm.toFixed(2)}</td>
           <td class="right">${sal.sumDbl.toFixed(2)}</td>
@@ -1527,7 +1874,7 @@
 
       document.getElementById("grossTable").innerHTML = `
         <tr><td>Basic Salary</td><td class="right">${fmt(sal.basic)}</td></tr>
-        <tr><td>Incentive (10th)</td><td class="right">${fmt(sal.incentive)}</td></tr>
+        <tr><td>Incentive (Base / After Leave Cut)</td><td class="right">${fmt(sal.rawIncentive)} / <span class="${sal.leaveImpact.incentiveDeduction > 0 ? "warn" : ""}">${fmt(sal.effectiveIncentive)}</span></td></tr>
         <tr><td>OT Value (Norm + Dbl + Trp)</td><td class="right">${fmt(sal.otOnlyValue)}</td></tr>
         <tr><td>New Allowance</td><td class="right">${fmt(sal.allow)}</td></tr>
         <tr><td>Meal Allowance Total</td><td class="right">${fmt(sal.sumMeal)}</td></tr>
@@ -1545,6 +1892,7 @@
         <tr><td>Stamp Duty</td><td class="right">${fmt(sal.stamp)}</td></tr>
         <tr><td>Late Time Deduction</td><td class="right">${fmt(sal.late)}</td></tr>
         <tr><td>EPF Employee (8%)</td><td class="right">${fmt(sal.epfEmp)}</td></tr>
+        <tr><td>No-Pay Leave Deduction (${lvMonth.noPayHours.toFixed(1)}h)</td><td class="right ${sal.noPayAmount > 0 ? "neg" : ""}">${fmt(sal.noPayAmount)}</td></tr>
         <tr class="tot"><td>Total Deductions</td><td class="right neg">${fmt(sal.dedTotal)}</td></tr>
       `;
 
@@ -1686,6 +2034,9 @@
 
       document.getElementById("linkedBreakdownTable").innerHTML = `
         <tr><td>Salary Cycle (${info.salStart} → ${info.salEnd})</td><td class="right">${ym}</td></tr>
+        <tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr>
+        <tr><td>Month Leave Incentive Deduction</td><td class="right ${lvMonth.incentiveDeduction > 0 ? "neg" : ""}">-Rs. ${fmt(lvMonth.incentiveDeduction)}</td></tr>
+        <tr><td>Month No-Pay Deduction (${lvMonth.noPayHours.toFixed(1)}h)</td><td class="right ${lvMonth.noPayAmount > 0 ? "neg" : ""}">-Rs. ${fmt(lvMonth.noPayAmount)}</td></tr>
         <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
         <tr><td>Additional Income</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
         <tr><td>Credit Card Statement (${info.cardStart} → ${info.cardEnd})</td><td class="right neg">-Rs. ${fmt(stmtTotal)}</td></tr>
@@ -1759,6 +2110,7 @@
       document.getElementById("cDate").value = info.cardEnd;
       document.getElementById("exDate").value = defDt;
       onDateChange();
+      onAttTypeChange();
       toggleInstallmentBox();
       toggleExtraFinanceBox();
       renderAll();
