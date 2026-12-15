@@ -1,4 +1,4 @@
-const CACHE_NAME = 'salary-card-tracker-v20261215-3';
+const CACHE_NAME = 'salary-card-tracker-v20261215-4';
 
 const ASSETS_TO_CACHE = [
   './',
