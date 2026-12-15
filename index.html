@@ -424,7 +424,7 @@
           <span class="sub-pill" id="lblPayoutDates"></span>
         </div>
 
-        <div class="mini-note">Half-Day = 0.5 • Leave = 1.0 • Normal OT counts hours after 4:30 PM (16:30)</div>
+        <div class="mini-note">IN &gt; 11:50 AM = Full Leave (1.0) • IN ≤ 11:50 AM &amp; OUT ≥ 11:30 AM = Half Day (0.5) • Normal OT counts hours after 4:30 PM (16:30)</div>
 
         <div class="form-row-3">
           <label class="field">Select Date
@@ -448,11 +448,11 @@
         </div>
 
         <div class="form-row-2">
-          <label class="field">IN TIME
-            <input type="time" id="otIn" value="07:30" onchange="checkHalfDayCutoffHint()" />
+          <label class="field">IN TIME (Cutoff 11:50 AM • &gt; 11:50 AM = Full Leave)
+            <input type="time" id="otIn" value="07:30" onchange="autoDetectAttendanceFromTimes()" />
           </label>
-          <label class="field">OUT TIME
-            <input type="time" id="otOut" value="20:30" onchange="checkHalfDayCutoffHint()" />
+          <label class="field">OUT TIME (Half-Day exit ≥ 11:30 AM)
+            <input type="time" id="otOut" value="20:30" onchange="autoDetectAttendanceFromTimes()" />
           </label>
         </div>
 
@@ -555,9 +555,9 @@
           </label>
           <label class="field">Leave Accrual / Renewal Rule
             <select id="cfgAccrualMode">
+              <option value="fixed_full">Fixed Full Entitlement (Use Annual Leave Directly)</option>
               <option value="anniversary">Every 12 Months from Join Date</option>
               <option value="monthly_prorated">Monthly Earned (Annual ÷ 12 per Completed Month)</option>
-              <option value="fixed_full">Fixed Full Entitlement</option>
             </select>
           </label>
           <label class="field">Annual Leave Entitlement (Days)
@@ -899,9 +899,11 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_v6";
-    const LEGACY_KEYS = ["salary_card_inst_limit_v5", "salary_card_inst_limit_v4"];
+    const STORAGE_KEY = "salary_card_inst_limit_v7";
+    const LEGACY_KEYS = ["salary_card_inst_limit_v6", "salary_card_inst_limit_v5", "salary_card_inst_limit_v4"];
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const IN_CUTOFF_MIN = 11 * 60 + 50;       // 11:50 AM last allowed IN time
+    const HALF_DAY_OUT_MIN = 11 * 60 + 30;    // 11:30 AM earliest Half-Day exit time
     let memoryBackup = null;
 
     function cloneObj(obj) {
@@ -1029,38 +1031,88 @@
       saveState(`Applied ${names[preset] || preset} theme`);
     }
 
+    function detectAttendanceFromTimes(inStr, outStr, currentType) {
+      const inMin = parseMinutes(inStr);
+      const outMin = parseMinutes(outStr);
+      let detectedType = currentType || "work";
+      let note = "";
+
+      if (inMin !== null && inMin > IN_CUTOFF_MIN) {
+        detectedType = "leave";
+        note = "IN is after 11:50 AM cutoff → Auto-set to Full Leave (1.0).";
+      } else if (inMin !== null && inMin <= IN_CUTOFF_MIN) {
+        if (outMin !== null && outMin < HALF_DAY_OUT_MIN) {
+          detectedType = detectedType === "leave" ? "leave" : "half";
+          note = "Note: Half-Day exit is allowed from 11:30 AM onward (OUT < 11:30 AM).";
+        } else if (currentType !== "leave") {
+          detectedType = "half";
+          note = "Auto Half-Day (IN ≤ 11:50 AM, OUT ≥ 11:30 AM): Leave = 0.5 • OT after 4:30 PM (16:30).";
+        }
+      }
+
+      return { detectedType, note };
+    }
+
+    function autoDetectAttendanceFromTimes() {
+      const attSelect = document.getElementById("otAttType");
+      const inVal = document.getElementById("otIn").value;
+      const outVal = document.getElementById("otOut").value;
+      const inMin = parseMinutes(inVal);
+      const outMin = parseMinutes(outVal);
+      const alertEl = document.getElementById("halfDayAlert");
+
+      if (inMin !== null) {
+        if (inMin > IN_CUTOFF_MIN) {
+          attSelect.value = "leave";
+          if (alertEl) {
+            alertEl.textContent = "11:50 AM passed! IN > 11:50 AM → Auto-detected as Full Leave (1.0).";
+            alertEl.classList.add("show");
+          }
+          return;
+        } else {
+          if (attSelect.value === "leave") {
+            attSelect.value = "half";
+          } else {
+            attSelect.value = "half";
+          }
+        }
+      }
+
+      if (attSelect.value === "half") {
+        if (alertEl) {
+          if (outMin !== null && outMin < HALF_DAY_OUT_MIN) {
+            alertEl.textContent = "Half-Day exit is permitted after 11:30 AM (OUT < 11:30 AM).";
+          } else {
+            alertEl.textContent = "Half-Day auto-detected (IN ≤ 11:50 AM, exit ≥ 11:30 AM): Leave = 0.5 • OT after 4:30 PM (16:30).";
+          }
+          alertEl.classList.add("show");
+        }
+      } else if (alertEl) {
+        alertEl.classList.remove("show");
+        alertEl.textContent = "";
+      }
+    }
+
     function onAttTypeChange() {
       const attType = document.getElementById("otAttType").value;
       const inEl = document.getElementById("otIn");
       const outEl = document.getElementById("otOut");
-      if (attType === "leave") {
-        inEl.value = "";
-        outEl.value = "";
-      } else {
-        if (!inEl.value) inEl.value = "07:30";
-        if (!outEl.value) outEl.value = "20:30";
-      }
-      checkHalfDayCutoffHint();
-    }
-
-    function checkHalfDayCutoffHint() {
-      const attType = document.getElementById("otAttType").value;
       const alertEl = document.getElementById("halfDayAlert");
-      if (!alertEl) return;
-      if (attType !== "half") {
-        alertEl.classList.remove("show");
-        alertEl.textContent = "";
-        return;
-      }
-      const inMin = parseMinutes(document.getElementById("otIn").value);
-      const halfStartCutoff = 11 * 60 + 50;
 
-      if (inMin !== null && inMin > halfStartCutoff) {
-        alertEl.textContent = "Note: Half-day arrival is normally before 11:50 AM; OT will calculate after 4:30 PM (16:30) from OUT time.";
-        alertEl.classList.add("show");
+      if (attType === "leave") {
+        if (alertEl) {
+          alertEl.textContent = "Full Leave (1.0) selected.";
+          alertEl.classList.add("show");
+        }
       } else {
-        alertEl.classList.remove("show");
-        alertEl.textContent = "";
+        if (!inEl.value) inEl.value = attType === "half" ? "11:30" : "07:30";
+        if (!outEl.value) outEl.value = attType === "half" ? "11:30" : "20:30";
+        if (attType === "half" && alertEl) {
+          alertEl.textContent = "Half-Day (0.5): Leave after 11:30 AM • OT after 4:30 PM (16:30).";
+          alertEl.classList.add("show");
+        } else if (alertEl) {
+          alertEl.classList.remove("show");
+        }
       }
     }
 
@@ -1141,7 +1193,7 @@
       selectEl.options[0].text = dayIdx === 6
         ? `${dayName} • Saturday Rule (Auto)`
         : `${dayName} • Weekday Rule (Auto)`;
-      checkHalfDayCutoffHint();
+      autoDetectAttendanceFromTimes();
     }
 
     function showStatus(msg) {
@@ -1163,7 +1215,7 @@
         stamp: 25,
         late: 700,
         joinDate: "",
-        accrualMode: "anniversary",
+        accrualMode: "fixed_full",
         annualLeave: 14,
         priorTakenLeave: 0,
         leaveIncCut: 1500,
@@ -1184,8 +1236,12 @@
             const raw = window.localStorage.getItem(k);
             if (raw) {
               const parsed = JSON.parse(raw);
+              const mergedSettings = { ...defaultState.settings, ...(parsed.settings || {}) };
+              if (k === "salary_card_inst_limit_v6" && (!parsed.settings || !parsed.settings.accrualMode)) {
+                mergedSettings.accrualMode = "fixed_full";
+              }
               return {
-                settings: { ...defaultState.settings, ...(parsed.settings || {}) },
+                settings: mergedSettings,
                 otLogs: Array.isArray(parsed.otLogs) ? parsed.otLogs : [],
                 cardLogs: Array.isArray(parsed.cardLogs) ? parsed.cardLogs : [],
                 extraLogs: Array.isArray(parsed.extraLogs) ? parsed.extraLogs : []
@@ -1262,7 +1318,12 @@
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       const dayIdx = d.getDay();
       const dayName = DAYS[dayIdx];
-      const attType = row.attType || "work";
+      let attType = row.attType || "work";
+
+      const inMin = parseMinutes(row.inTime);
+      if (inMin !== null && inMin > IN_CUTOFF_MIN) {
+        attType = "leave";
+      }
 
       const isMerc = row.dayMode === "mercantile";
       const isSat = !isMerc && (row.dayMode === "sat" ? true : (row.dayMode === "weekday" ? false : dayIdx === 6));
@@ -1287,8 +1348,7 @@
 
       if (attType === "half" && !isMerc && !isSat) {
         const otStartDec = 16.5; // 4:30 PM (16:30)
-        const effectiveOut = outDec < inDec ? outDec + 24 : outDec;
-        norm = Math.max(0, Number((effectiveOut - otStartDec).toFixed(4)));
+        norm = Math.max(0, Number((outDec - otStartDec).toFixed(4)));
         meal = norm > 3.9 ? Number(state.settings.meal) : 0;
         dw = 0;
       } else if (isMerc) {
@@ -1322,11 +1382,11 @@
       let totalLeaveEq = 0;
 
       rowsInCalMonth.forEach(r => {
-        const t = r.attType || "work";
-        if (t === "leave") {
+        const c = calcOtRow(r);
+        if (c.attType === "leave") {
           leaveCount += 1;
           totalLeaveEq += 1;
-        } else if (t === "half") {
+        } else if (c.attType === "half") {
           halfDayCount += 1;
           totalLeaveEq += 0.5;
         }
@@ -1356,19 +1416,20 @@
       const joinStr = state.settings.joinDate;
       const annualEnt = Number(state.settings.annualLeave) || 0;
       const priorTaken = Number(state.settings.priorTakenLeave) || 0;
-      const mode = state.settings.accrualMode || "anniversary";
+      const mode = state.settings.accrualMode || "fixed_full";
 
       const trackerUsed = state.otLogs.reduce((sum, r) => {
-        const t = r.attType || "work";
-        if (t === "leave") return sum + 1;
-        if (t === "half") return sum + 0.5;
-        return sum;
+        const c = calcOtRow(r);
+        return sum + c.leaveEq;
       }, 0);
 
       let earned = annualEnt;
-      let nextMilestoneText = "Fixed entitlement";
+      let nextMilestoneText = `Fixed annual leave: ${annualEnt.toFixed(1)}`;
 
-      if (joinStr) {
+      if (mode === "fixed_full") {
+        earned = annualEnt;
+        nextMilestoneText = joinStr ? `Joined ${joinStr} • Fixed entitlement: ${annualEnt.toFixed(1)}` : `Fixed entitlement: ${annualEnt.toFixed(1)}`;
+      } else if (joinStr) {
         const [jy, jm, jd] = joinStr.split("-").map(Number);
         const joinDt = new Date(jy, jm - 1, jd);
         const now = new Date();
@@ -1390,9 +1451,6 @@
             earned = Number(((annualEnt / 12) * completedMonths).toFixed(2));
             const nextMoDt = fmtIso(jy, jm + completedMonths + 1, jd);
             nextMilestoneText = `${completedMonths} mo(s) worked • Next accrual: ${nextMoDt}`;
-          } else {
-            earned = annualEnt;
-            nextMilestoneText = `Joined ${joinStr} (${completedMonths} mo worked)`;
           }
         } else {
           earned = 0;
@@ -1413,10 +1471,18 @@
     function saveOtRow() {
       const ym = document.getElementById("periodSelect").value;
       const date = document.getElementById("otDate").value || getTodayIso();
-      const attType = document.getElementById("otAttType").value;
+      const attSelect = document.getElementById("otAttType");
+      let attType = attSelect.value;
       const dayMode = document.getElementById("otDayMode").value;
-      const inTime = attType === "leave" ? "" : document.getElementById("otIn").value;
-      const outTime = attType === "leave" ? "" : document.getElementById("otOut").value;
+      const inTime = document.getElementById("otIn").value;
+      const outTime = document.getElementById("otOut").value;
+
+      const inMin = parseMinutes(inTime);
+      if (inMin !== null && inMin > IN_CUTOFF_MIN) {
+        attType = "leave";
+        attSelect.value = "leave";
+      }
+
       const cycle = dateToSalaryCycle(date, ym);
 
       const idx = state.otLogs.findIndex(x => x.date === date);
@@ -1748,7 +1814,7 @@
       state.settings.stamp = parseFloat(document.getElementById("cfgStamp").value) || 0;
       state.settings.late = parseFloat(document.getElementById("cfgLate").value) || 0;
       state.settings.joinDate = document.getElementById("cfgJoinDate").value || "";
-      state.settings.accrualMode = document.getElementById("cfgAccrualMode").value || "anniversary";
+      state.settings.accrualMode = document.getElementById("cfgAccrualMode").value || "fixed_full";
       state.settings.annualLeave = parseFloat(document.getElementById("cfgAnnualLeave").value) || 0;
       state.settings.priorTakenLeave = parseFloat(document.getElementById("cfgPriorTakenLeave").value) || 0;
       state.settings.leaveIncCut = parseFloat(document.getElementById("cfgLeaveIncCut").value) || 0;
@@ -1776,7 +1842,7 @@
       document.getElementById("cfgStamp").value = state.settings.stamp;
       document.getElementById("cfgLate").value = state.settings.late;
       document.getElementById("cfgJoinDate").value = state.settings.joinDate || "";
-      document.getElementById("cfgAccrualMode").value = state.settings.accrualMode || "anniversary";
+      document.getElementById("cfgAccrualMode").value = state.settings.accrualMode || "fixed_full";
       document.getElementById("cfgAnnualLeave").value = state.settings.annualLeave;
       document.getElementById("cfgPriorTakenLeave").value = state.settings.priorTakenLeave;
       document.getElementById("cfgLeaveIncCut").value = state.settings.leaveIncCut;
@@ -1785,7 +1851,6 @@
       previewRates();
       updateInstPreview();
       updateExtraFinPreview();
-      checkHalfDayCutoffHint();
 
       const sal = computeCycleSalary(ym);
       const lvStats = computeLeaveEntitlementStats();
@@ -2095,7 +2160,6 @@
       document.getElementById("cDate").value = info.cardEnd;
       document.getElementById("exDate").value = defDt;
       onDateChange();
-      onAttTypeChange();
       toggleInstallmentBox();
       toggleExtraFinanceBox();
       renderAll();
