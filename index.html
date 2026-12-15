@@ -495,7 +495,7 @@
           <span class="sub-pill" id="lblPayoutDates"></span>
         </div>
 
-        <div class="mini-note">No auto-switch on time input • Use buttons below for Half Day (0.5) or Full Leave (1.0) • Normal OT counts hours after 4:30 PM (16:30)</div>
+        <div class="mini-note">Weekday OT: 4:30 PM (16:30) → 11:00 PM (23:00) • Saturday: No Normal OT; Double 1:30 PM→5:00 PM (13:30→17:00); Triple after 5:00 PM (17:00)</div>
 
         <div class="att-btn-bar">
           <button type="button" class="att-choice-btn active-work" id="btnAttWork" onclick="selectAttButton('work')">Full Work Day</button>
@@ -528,7 +528,7 @@
           <label class="field">IN TIME (Manual — No auto-change)
             <input type="time" id="otIn" value="07:30" />
           </label>
-          <label class="field">OUT TIME (OT counts hours after 16:30 / 4:30 PM)
+          <label class="field">OUT TIME (Weekday OT 16:30→23:00 • Sat Dbl 13:30→17:00, Trp &gt;17:00)
             <input type="time" id="otOut" value="20:30" />
           </label>
         </div>
@@ -1015,7 +1015,10 @@
     ];
     const TAB_ORDER = ["ot", "data", "card", "summary", "extra", "settings"];
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const OT_START_DEC = 16.5; // 4:30 PM (16:30) OT start
+    const OT_START_DEC = 16.5; // 4:30 PM (16:30) OT start on weekdays
+    const SAT_DBL_START_DEC = 13.5; // 1:30 PM (13:30) Saturday Double OT start
+    const SAT_TRP_START_DEC = 17.0; // 5:00 PM (17:00) Saturday Triple OT start
+    const WEEKDAY_OT_END_DEC = 23.0; // 11:00 PM (23:00) weekday OT cap
     let memoryBackup = null;
     let activeTabId = "ot";
 
@@ -1375,23 +1378,30 @@
       let norm = 0, dbl = 0, trp = 0, meal = 0, dw = 0;
 
       if (attType === "half" && !isMerc && !isSat) {
-        norm = Math.max(0, Number((outDec - OT_START_DEC).toFixed(4)));
+        const cappedOut = Math.min(outDec, WEEKDAY_OT_END_DEC);
+        norm = Math.max(0, Math.round(Math.max(0, cappedOut - OT_START_DEC) * 100) / 100);
         meal = norm > 3.9 ? Number(state.settings.meal) : 0;
         dw = 0;
       } else if (isMerc) {
-        trp = Math.max(0, Number(diffH.toFixed(4)));
+        trp = Math.max(0, Math.round(diffH * 100) / 100);
         meal = trp > 6.9 ? Number(state.settings.meal) : 0;
         dw = 0;
       } else if (isSat) {
-        const hrs = outDec > OT_START_DEC
-          ? Math.max(0, Number((outDec - OT_START_DEC).toFixed(4)))
-          : Math.max(0, Number((diffH - 6).toFixed(4)));
-        dbl = Math.min(3.5, hrs);
-        trp = Math.max(0, Number((hrs - 3.5).toFixed(4)));
+        // Saturday: No Normal OT; Double OT 13:30 (1:30 PM) -> 17:00 (5:00 PM); Triple OT after 17:00 (5:00 PM)
+        norm = 0;
+        const dblStart = Math.max(inDec, SAT_DBL_START_DEC);
+        const dblEnd = Math.min(outDec, SAT_TRP_START_DEC);
+        dbl = Math.max(0, Math.round((dblEnd - dblStart) * 100) / 100);
+
+        const trpStart = Math.max(inDec, SAT_TRP_START_DEC);
+        trp = Math.max(0, Math.round((outDec - trpStart) * 100) / 100);
+
         meal = (dbl + trp) > 6.9 ? Number(state.settings.meal) : 0;
         dw = (dbl >= 1 || trp >= 1) ? rates.dwSat : 0;
       } else {
-        norm = Math.max(0, Number((outDec - OT_START_DEC).toFixed(4)));
+        // Normal weekday: OT counts after 16:30 (4:30 PM) up to 23:00 (11:00 PM)
+        const cappedOut = Math.min(outDec, WEEKDAY_OT_END_DEC);
+        norm = Math.max(0, Math.round((cappedOut - OT_START_DEC) * 100) / 100);
         meal = norm > 3.9 ? Number(state.settings.meal) : 0;
         dw = 0;
       }
@@ -1868,9 +1878,9 @@
 
         if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.45) {
           if (dx < 0) {
-            stepTabBySwipe(1); // Swipe left -> next tab
+            stepTabBySwipe(1);
           } else {
-            stepTabBySwipe(-1); // Swipe right -> previous tab
+            stepTabBySwipe(-1);
           }
         }
       }, { passive: true });
