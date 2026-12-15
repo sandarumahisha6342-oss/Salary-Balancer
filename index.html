@@ -424,7 +424,7 @@
           <span class="sub-pill" id="lblPayoutDates"></span>
         </div>
 
-        <div class="mini-note">IN &gt; 11:50 AM = Full Leave (1.0) • IN ≤ 11:50 AM &amp; OUT ≥ 11:30 AM = Half Day (0.5) • Normal OT counts hours after 4:30 PM (16:30)</div>
+        <div class="mini-note">IN &gt; 11:50 AM = Full Leave (1.0) • Half-Day IN 07:30–11:50 AM (exit ≥ 11:30 AM) = 0.5 • Normal OT counts hours after 4:30 PM (16:30)</div>
 
         <div class="form-row-3">
           <label class="field">Select Date
@@ -448,7 +448,7 @@
         </div>
 
         <div class="form-row-2">
-          <label class="field">IN TIME (Cutoff 11:50 AM • &gt; 11:50 AM = Full Leave)
+          <label class="field">IN TIME (Half-Day 07:30–11:50 AM • &gt; 11:50 AM = Leave)
             <input type="time" id="otIn" value="07:30" onchange="autoDetectAttendanceFromTimes()" />
           </label>
           <label class="field">OUT TIME (Half-Day exit ≥ 11:30 AM)
@@ -899,11 +899,19 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_v7";
-    const LEGACY_KEYS = ["salary_card_inst_limit_v6", "salary_card_inst_limit_v5", "salary_card_inst_limit_v4"];
+    const STORAGE_KEY = "salary_card_inst_limit_v9";
+    const LEGACY_KEYS = [
+      "salary_card_inst_limit_v8",
+      "salary_card_inst_limit_v7",
+      "salary_card_inst_limit_v6",
+      "salary_card_inst_limit_v5",
+      "salary_card_inst_limit_v4"
+    ];
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const IN_CUTOFF_MIN = 11 * 60 + 50;       // 11:50 AM last allowed IN time
+    const HALF_DAY_IN_START_MIN = 7 * 60 + 30; // 07:30 AM Half-Day IN window start
     const HALF_DAY_OUT_MIN = 11 * 60 + 30;    // 11:30 AM earliest Half-Day exit time
+    const HALF_DAY_MAX_OUT_MIN = 15 * 60 + 45; // 03:45 PM typical half-day exit ceiling
     let memoryBackup = null;
 
     function cloneObj(obj) {
@@ -1039,14 +1047,19 @@
 
       if (inMin !== null && inMin > IN_CUTOFF_MIN) {
         detectedType = "leave";
-        note = "IN is after 11:50 AM cutoff → Auto-set to Full Leave (1.0).";
-      } else if (inMin !== null && inMin <= IN_CUTOFF_MIN) {
-        if (outMin !== null && outMin < HALF_DAY_OUT_MIN) {
-          detectedType = detectedType === "leave" ? "leave" : "half";
-          note = "Note: Half-Day exit is allowed from 11:30 AM onward (OUT < 11:30 AM).";
-        } else if (currentType !== "leave") {
+        note = "IN > 11:50 AM cutoff → Auto-detected as Full Leave (1.0).";
+      } else if (inMin !== null && outMin !== null) {
+        if (outMin < HALF_DAY_OUT_MIN) {
           detectedType = "half";
-          note = "Auto Half-Day (IN ≤ 11:50 AM, OUT ≥ 11:30 AM): Leave = 0.5 • OT after 4:30 PM (16:30).";
+          note = "Early exit before 11:30 AM → Half Day (0.5).";
+        } else if (outMin <= HALF_DAY_MAX_OUT_MIN && inMin >= HALF_DAY_IN_START_MIN) {
+          detectedType = "half";
+          note = "Half-Day shift detected (IN 07:30–11:50 AM, OUT ≥ 11:30 AM): Leave = 0.5 • OT after 4:30 PM (16:30).";
+        } else if (outMin <= HALF_DAY_MAX_OUT_MIN && currentType === "half") {
+          detectedType = "half";
+          note = "Half-Day (0.5): Leave = 0.5 • OT after 4:30 PM (16:30).";
+        } else if (outMin > HALF_DAY_MAX_OUT_MIN && currentType !== "leave") {
+          detectedType = currentType === "half" ? "half" : "work";
         }
       }
 
@@ -1057,39 +1070,19 @@
       const attSelect = document.getElementById("otAttType");
       const inVal = document.getElementById("otIn").value;
       const outVal = document.getElementById("otOut").value;
-      const inMin = parseMinutes(inVal);
-      const outMin = parseMinutes(outVal);
       const alertEl = document.getElementById("halfDayAlert");
 
-      if (inMin !== null) {
-        if (inMin > IN_CUTOFF_MIN) {
-          attSelect.value = "leave";
-          if (alertEl) {
-            alertEl.textContent = "11:50 AM passed! IN > 11:50 AM → Auto-detected as Full Leave (1.0).";
-            alertEl.classList.add("show");
-          }
-          return;
-        } else {
-          if (attSelect.value === "leave") {
-            attSelect.value = "half";
-          } else {
-            attSelect.value = "half";
-          }
-        }
-      }
+      const { detectedType, note } = detectAttendanceFromTimes(inVal, outVal, attSelect.value);
+      attSelect.value = detectedType;
 
-      if (attSelect.value === "half") {
-        if (alertEl) {
-          if (outMin !== null && outMin < HALF_DAY_OUT_MIN) {
-            alertEl.textContent = "Half-Day exit is permitted after 11:30 AM (OUT < 11:30 AM).";
-          } else {
-            alertEl.textContent = "Half-Day auto-detected (IN ≤ 11:50 AM, exit ≥ 11:30 AM): Leave = 0.5 • OT after 4:30 PM (16:30).";
-          }
+      if (alertEl) {
+        if (note) {
+          alertEl.textContent = note;
           alertEl.classList.add("show");
+        } else {
+          alertEl.classList.remove("show");
+          alertEl.textContent = "";
         }
-      } else if (alertEl) {
-        alertEl.classList.remove("show");
-        alertEl.textContent = "";
       }
     }
 
@@ -1104,14 +1097,21 @@
           alertEl.textContent = "Full Leave (1.0) selected.";
           alertEl.classList.add("show");
         }
-      } else {
-        if (!inEl.value) inEl.value = attType === "half" ? "11:30" : "07:30";
-        if (!outEl.value) outEl.value = attType === "half" ? "11:30" : "20:30";
-        if (attType === "half" && alertEl) {
-          alertEl.textContent = "Half-Day (0.5): Leave after 11:30 AM • OT after 4:30 PM (16:30).";
+      } else if (attType === "half") {
+        if (!inEl.value) inEl.value = "07:50";
+        if (!outEl.value || parseMinutes(outEl.value) > HALF_DAY_MAX_OUT_MIN) {
+          outEl.value = "11:30";
+        }
+        if (alertEl) {
+          alertEl.textContent = "Half-Day (0.5): Leave = 0.5 • OT after 4:30 PM (16:30).";
           alertEl.classList.add("show");
-        } else if (alertEl) {
+        }
+      } else {
+        inEl.value = "07:30";
+        outEl.value = "20:30";
+        if (alertEl) {
           alertEl.classList.remove("show");
+          alertEl.textContent = "";
         }
       }
     }
@@ -1237,7 +1237,7 @@
             if (raw) {
               const parsed = JSON.parse(raw);
               const mergedSettings = { ...defaultState.settings, ...(parsed.settings || {}) };
-              if (k === "salary_card_inst_limit_v6" && (!parsed.settings || !parsed.settings.accrualMode)) {
+              if ((k === "salary_card_inst_limit_v6" || k === "salary_card_inst_limit_v7") && (!parsed.settings || !parsed.settings.accrualMode)) {
                 mergedSettings.accrualMode = "fixed_full";
               }
               return {
@@ -1318,12 +1318,7 @@
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       const dayIdx = d.getDay();
       const dayName = DAYS[dayIdx];
-      let attType = row.attType || "work";
-
-      const inMin = parseMinutes(row.inTime);
-      if (inMin !== null && inMin > IN_CUTOFF_MIN) {
-        attType = "leave";
-      }
+      const attType = row.attType || "work";
 
       const isMerc = row.dayMode === "mercantile";
       const isSat = !isMerc && (row.dayMode === "sat" ? true : (row.dayMode === "weekday" ? false : dayIdx === 6));
@@ -1472,16 +1467,10 @@
       const ym = document.getElementById("periodSelect").value;
       const date = document.getElementById("otDate").value || getTodayIso();
       const attSelect = document.getElementById("otAttType");
-      let attType = attSelect.value;
+      const attType = attSelect.value;
       const dayMode = document.getElementById("otDayMode").value;
       const inTime = document.getElementById("otIn").value;
       const outTime = document.getElementById("otOut").value;
-
-      const inMin = parseMinutes(inTime);
-      if (inMin !== null && inMin > IN_CUTOFF_MIN) {
-        attType = "leave";
-        attSelect.value = "leave";
-      }
 
       const cycle = dateToSalaryCycle(date, ym);
 
