@@ -424,7 +424,7 @@
           <span class="sub-pill" id="lblPayoutDates"></span>
         </div>
 
-        <div class="mini-note">Half-Day = 0.5 • Leave = 1.0 • Normal OT & Meal active on Half-Day</div>
+        <div class="mini-note">Half-Day = 0.5 • Leave = 1.0 • Normal OT counts hours after 4:30 PM (16:30)</div>
 
         <div class="form-row-3">
           <label class="field">Select Date
@@ -433,7 +433,7 @@
           <label class="field">Attendance Status
             <select id="otAttType" onchange="onAttTypeChange()">
               <option value="work">Full Work Day</option>
-              <option value="half">Half Day (0.5 Leave + Normal OT/Meal)</option>
+              <option value="half">Half Day (0.5 Leave + OT after 4:30 PM)</option>
               <option value="leave">Full Leave (1.0 Leave)</option>
             </select>
           </label>
@@ -1056,7 +1056,7 @@
       const halfStartCutoff = 11 * 60 + 50;
 
       if (inMin !== null && inMin > halfStartCutoff) {
-        alertEl.textContent = "Note: Half-day arrival is normally before 11:50 AM; evening OT & meal allowance will still calculate from IN/OUT times.";
+        alertEl.textContent = "Note: Half-day arrival is normally before 11:50 AM; OT will calculate after 4:30 PM (16:30) from OUT time.";
         alertEl.classList.add("show");
       } else {
         alertEl.classList.remove("show");
@@ -1278,12 +1278,20 @@
 
       const [h1, m1] = row.inTime.split(":").map(Number);
       const [h2, m2] = row.outTime.split(":").map(Number);
-      let diffH = (h2 + (m2 || 0) / 60) - (h1 + (m1 || 0) / 60);
-      if (diffH < 0) diffH += 24;
+      const inDec = h1 + (m1 || 0) / 60;
+      let outDec = h2 + (m2 || 0) / 60;
+      if (outDec < inDec) outDec += 24;
+      const diffH = outDec - inDec;
 
       let norm = 0, dbl = 0, trp = 0, meal = 0, dw = 0;
 
-      if (isMerc) {
+      if (attType === "half" && !isMerc && !isSat) {
+        const otStartDec = 16.5; // 4:30 PM (16:30)
+        const effectiveOut = outDec < inDec ? outDec + 24 : outDec;
+        norm = Math.max(0, Number((effectiveOut - otStartDec).toFixed(4)));
+        meal = norm > 3.9 ? Number(state.settings.meal) : 0;
+        dw = 0;
+      } else if (isMerc) {
         trp = Math.max(0, Number(diffH.toFixed(4)));
         meal = trp > 6.9 ? Number(state.settings.meal) : 0;
         dw = 0;
