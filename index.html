@@ -275,6 +275,27 @@
       white-space: nowrap;
     }
 
+    .att-btn-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .att-choice-btn {
+      height: 40px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--card-2); color: var(--text); font-weight: 700; font-size: 0.8rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .att-choice-btn.active-work {
+      background: rgba(34, 197, 94, 0.22); border-color: var(--green); color: var(--green);
+    }
+    .att-choice-btn.active-half {
+      background: rgba(245, 158, 11, 0.24); border-color: var(--amber); color: var(--amber);
+    }
+    .att-choice-btn.active-leave {
+      background: rgba(239, 68, 68, 0.22); border-color: var(--red); color: var(--red);
+    }
+    html[data-mode="dark"] .att-choice-btn.active-work { color: #86efac; }
+    html[data-mode="dark"] .att-choice-btn.active-half { color: #fcd34d; }
+    html[data-mode="dark"] .att-choice-btn.active-leave { color: #fca5a5; }
+
     .theme-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px;
     }
@@ -294,13 +315,6 @@
     .mini-note {
       font-size: 0.73rem; color: var(--muted); margin-bottom: 10px;
     }
-    .rule-alert {
-      margin-top: 8px; padding: 8px 10px; border-radius: 8px;
-      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.4);
-      color: var(--red); font-size: 0.76rem; font-weight: 700; display: none;
-    }
-    html[data-mode="dark"] .rule-alert { color: #fca5a5; }
-    .rule-alert.show { display: block; }
 
     button.btn-settle-all {
       background: rgba(34,197,94,0.18); color: var(--green); border: 1px solid rgba(34,197,94,0.45);
@@ -380,7 +394,7 @@
     }
     @media (max-width: 480px) {
       .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .form-row-2, .form-row-3 { grid-template-columns: 1fr; }
+      .form-row-2, .form-row-3, .att-btn-bar { grid-template-columns: 1fr; }
       .kv-table { font-size: 0.75rem; }
       .kv-table td:first-child { width: 56%; }
       .kv-table td.right { width: 44%; font-size: 0.73rem; }
@@ -426,14 +440,20 @@
           <span class="sub-pill" id="lblPayoutDates"></span>
         </div>
 
-        <div class="mini-note">IN &gt; 11:50 AM = Full Leave (1.0) • Half-Day IN 07:51–11:50 AM (exit ≥ 11:30 AM) = 0.5 • OT counts hours after 4:30 PM (16:30)</div>
+        <div class="mini-note">No auto-switch on time input • Use buttons below for Half Day (0.5) or Full Leave (1.0) • Normal OT counts hours after 4:30 PM (16:30)</div>
+
+        <div class="att-btn-bar">
+          <button type="button" class="att-choice-btn active-work" id="btnAttWork" onclick="selectAttButton('work')">Full Work Day</button>
+          <button type="button" class="att-choice-btn" id="btnAttHalf" onclick="selectAttButton('half')">Half Day (0.5)</button>
+          <button type="button" class="att-choice-btn" id="btnAttLeave" onclick="selectAttButton('leave')">Full Leave (1.0)</button>
+        </div>
 
         <div class="form-row-3">
           <label class="field">Select Date
             <input type="date" id="otDate" onchange="onDateChange()" />
           </label>
           <label class="field">Attendance Status
-            <select id="otAttType" onchange="onAttTypeChange()">
+            <select id="otAttType" onchange="syncAttButtons()">
               <option value="work">Full Work Day</option>
               <option value="half">Half Day (0.5 Leave + OT after 4:30 PM)</option>
               <option value="leave">Full Leave (1.0 Leave)</option>
@@ -450,15 +470,13 @@
         </div>
 
         <div class="form-row-2">
-          <label class="field">IN TIME (Half-Day 07:51–11:50 AM • &gt; 11:50 AM = Leave)
-            <input type="time" id="otIn" value="07:30" onchange="autoDetectAttendanceFromTimes()" />
+          <label class="field">IN TIME (Manual — No auto-change)
+            <input type="time" id="otIn" value="07:30" />
           </label>
-          <label class="field">OUT TIME (Half-Day exit ≥ 11:30 AM • OT after 16:30)
-            <input type="time" id="otOut" value="20:30" onchange="autoDetectAttendanceFromTimes()" />
+          <label class="field">OUT TIME (OT counts hours after 16:30 / 4:30 PM)
+            <input type="time" id="otOut" value="20:30" />
           </label>
         </div>
-
-        <div id="halfDayAlert" class="rule-alert"></div>
 
         <div style="margin-top:12px;">
           <button type="button" class="btn btn-primary" onclick="saveOtRow()">Save / Update Selected Day</button>
@@ -911,11 +929,7 @@
       "salary_card_inst_limit_v4"
     ];
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const IN_CUTOFF_MIN = 11 * 60 + 50;          // 11:50 AM last allowed IN time
-    const HALF_DAY_IN_START_MIN = 7 * 60 + 51;   // 07:51 AM Half-Day IN window start
-    const HALF_DAY_OUT_MIN = 11 * 60 + 30;       // 11:30 AM earliest Half-Day exit time
-    const HALF_DAY_MAX_OUT_MIN = 15 * 60 + 45;   // 03:45 PM typical half-day exit ceiling
-    const OT_START_DEC = 16.5;                   // 4:30 PM (16:30) OT start
+    const OT_START_DEC = 16.5; // 4:30 PM (16:30) OT start
     let memoryBackup = null;
 
     function cloneObj(obj) {
@@ -934,13 +948,6 @@
     function getTodayIso() {
       const now = new Date();
       return fmtIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
-    }
-
-    function parseMinutes(hhmm) {
-      if (!hhmm || !hhmm.includes(":")) return null;
-      const [h, m] = hhmm.split(":").map(Number);
-      if (isNaN(h) || isNaN(m)) return null;
-      return h * 60 + m;
     }
 
     function getCycleInfo(ym) {
@@ -1043,82 +1050,20 @@
       saveState(`Applied ${names[preset] || preset} theme`);
     }
 
-    function detectAttendanceFromTimes(inStr, outStr, currentType) {
-      const inMin = parseMinutes(inStr);
-      const outMin = parseMinutes(outStr);
-      let detectedType = currentType || "work";
-      let note = "";
-
-      if (inMin !== null && inMin > IN_CUTOFF_MIN) {
-        detectedType = "leave";
-        note = "IN > 11:50 AM cutoff → Auto-detected as Full Leave (1.0).";
-      } else if (inMin !== null && inMin >= HALF_DAY_IN_START_MIN && inMin <= IN_CUTOFF_MIN) {
-        if (outMin === null || outMin >= HALF_DAY_OUT_MIN) {
-          detectedType = "half";
-          note = "Half-Day shift detected (IN 07:51–11:50 AM) → Leave = 0.5 • OT calculated after 4:30 PM (16:30).";
-        } else {
-          detectedType = "half";
-          note = "Half-Day IN (07:51–11:50 AM) detected → Leave = 0.5 • OT calculated after 4:30 PM (16:30).";
-        }
-      } else if (inMin !== null && outMin !== null && outMin < HALF_DAY_OUT_MIN) {
-        detectedType = "half";
-        note = "Early exit before 11:30 AM → Half Day (0.5) • OT calculated after 4:30 PM (16:30).";
-      } else if (currentType === "half") {
-        detectedType = "half";
-        note = "Half-Day (0.5): Leave = 0.5 • OT calculated after 4:30 PM (16:30).";
-      } else if (outMin !== null && outMin > HALF_DAY_MAX_OUT_MIN && currentType !== "leave") {
-        detectedType = "work";
-      }
-
-      return { detectedType, note };
+    function syncAttButtons() {
+      const attType = document.getElementById("otAttType").value || "work";
+      const bWork = document.getElementById("btnAttWork");
+      const bHalf = document.getElementById("btnAttHalf");
+      const bLeave = document.getElementById("btnAttLeave");
+      if (bWork) bWork.className = `att-choice-btn ${attType === "work" ? "active-work" : ""}`;
+      if (bHalf) bHalf.className = `att-choice-btn ${attType === "half" ? "active-half" : ""}`;
+      if (bLeave) bLeave.className = `att-choice-btn ${attType === "leave" ? "active-leave" : ""}`;
     }
 
-    function autoDetectAttendanceFromTimes() {
-      const attSelect = document.getElementById("otAttType");
-      const inVal = document.getElementById("otIn").value;
-      const outVal = document.getElementById("otOut").value;
-      const alertEl = document.getElementById("halfDayAlert");
-
-      const { detectedType, note } = detectAttendanceFromTimes(inVal, outVal, attSelect.value);
-      attSelect.value = detectedType;
-
-      if (alertEl) {
-        if (note) {
-          alertEl.textContent = note;
-          alertEl.classList.add("show");
-        } else {
-          alertEl.classList.remove("show");
-          alertEl.textContent = "";
-        }
-      }
-    }
-
-    function onAttTypeChange() {
-      const attType = document.getElementById("otAttType").value;
-      const inEl = document.getElementById("otIn");
-      const outEl = document.getElementById("otOut");
-      const alertEl = document.getElementById("halfDayAlert");
-
-      if (attType === "leave") {
-        if (alertEl) {
-          alertEl.textContent = "Full Leave (1.0) selected.";
-          alertEl.classList.add("show");
-        }
-      } else if (attType === "half") {
-        if (!inEl.value) inEl.value = "08:00";
-        if (!outEl.value) outEl.value = "16:30";
-        if (alertEl) {
-          alertEl.textContent = "Half-Day (0.5): Leave = 0.5 • OT calculated after 4:30 PM (16:30).";
-          alertEl.classList.add("show");
-        }
-      } else {
-        inEl.value = "07:30";
-        outEl.value = "20:30";
-        if (alertEl) {
-          alertEl.classList.remove("show");
-          alertEl.textContent = "";
-        }
-      }
+    function selectAttButton(type) {
+      const sel = document.getElementById("otAttType");
+      if (sel) sel.value = type;
+      syncAttButtons();
     }
 
     function toggleInstallmentBox() {
@@ -1198,7 +1143,6 @@
       selectEl.options[0].text = dayIdx === 6
         ? `${dayName} • Saturday Rule (Auto)`
         : `${dayName} • Weekday Rule (Auto)`;
-      autoDetectAttendanceFromTimes();
     }
 
     function showStatus(msg) {
@@ -1321,22 +1265,15 @@
       const dayIdx = d.getDay();
       const dayName = DAYS[dayIdx];
 
-      const inMin = parseMinutes(row.inTime);
-      let effectiveAttType = row.attType || "work";
-      if (inMin !== null && inMin > IN_CUTOFF_MIN) {
-        effectiveAttType = "leave";
-      } else if (inMin !== null && inMin >= HALF_DAY_IN_START_MIN && inMin <= IN_CUTOFF_MIN && effectiveAttType === "work") {
-        effectiveAttType = "half";
-      }
-
+      const attType = row.attType || "work";
       const isMerc = row.dayMode === "mercantile";
       const isSat = !isMerc && (row.dayMode === "sat" ? true : (row.dayMode === "weekday" ? false : dayIdx === 6));
 
-      const leaveEq = effectiveAttType === "leave" ? 1 : (effectiveAttType === "half" ? 0.5 : 0);
+      const leaveEq = attType === "leave" ? 1 : (attType === "half" ? 0.5 : 0);
 
-      if (effectiveAttType === "leave" || !row.inTime || !row.outTime) {
+      if (attType === "leave" || !row.inTime || !row.outTime) {
         return {
-          dayName, isSat, isMerc, attType: effectiveAttType, leaveEq,
+          dayName, isSat, isMerc, attType, leaveEq,
           totalH: 0, norm: 0, dbl: 0, trp: 0, meal: 0, dw: 0, totalRs: 0
         };
       }
@@ -1350,8 +1287,8 @@
 
       let norm = 0, dbl = 0, trp = 0, meal = 0, dw = 0;
 
-      if (effectiveAttType === "half" && !isMerc && !isSat) {
-        // OT calculated strictly after 4:30 PM (16.5)
+      if (attType === "half" && !isMerc && !isSat) {
+        // Half-day: OT counts strictly after 4:30 PM (16.5)
         norm = Math.max(0, Number((outDec - OT_START_DEC).toFixed(4)));
         meal = norm > 3.9 ? Number(state.settings.meal) : 0;
         dw = 0;
@@ -1360,7 +1297,6 @@
         meal = trp > 6.9 ? Number(state.settings.meal) : 0;
         dw = 0;
       } else if (isSat) {
-        // After 4:30 PM (16.5) if outDec > 16.5, or standard Saturday hours
         const hrs = outDec > OT_START_DEC
           ? Math.max(0, Number((outDec - OT_START_DEC).toFixed(4)))
           : Math.max(0, Number((diffH - 6).toFixed(4)));
@@ -1369,7 +1305,7 @@
         meal = (dbl + trp) > 6.9 ? Number(state.settings.meal) : 0;
         dw = (dbl >= 1 || trp >= 1) ? rates.dwSat : 0;
       } else {
-        // Normal weekday: OT calculated after 4:30 PM (16.5)
+        // Normal weekday: OT counts strictly after 4:30 PM (16.5)
         norm = Math.max(0, Number((outDec - OT_START_DEC).toFixed(4)));
         meal = norm > 3.9 ? Number(state.settings.meal) : 0;
         dw = 0;
@@ -1377,7 +1313,7 @@
 
       const totalRs = meal + dw + (norm * rates.norm) + (dbl * rates.dbl) + (trp * rates.trp);
       return {
-        dayName, isSat, isMerc, attType: effectiveAttType, leaveEq,
+        dayName, isSat, isMerc, attType, leaveEq,
         totalH: norm + dbl + trp, norm, dbl, trp, meal, dw, totalRs
       };
     }
@@ -1399,6 +1335,7 @@
         }
       });
 
+      // Incentive cut happens only when at least one full leave (leaveCount >= 1) is taken
       const incCutPerLeave = Number(state.settings.leaveIncCut) || 0;
       const incentiveDeduction = leaveCount >= 1 ? incCutPerLeave : 0;
 
@@ -1478,8 +1415,7 @@
     function saveOtRow() {
       const ym = document.getElementById("periodSelect").value;
       const date = document.getElementById("otDate").value || getTodayIso();
-      const attSelect = document.getElementById("otAttType");
-      const attType = attSelect.value;
+      const attType = document.getElementById("otAttType").value;
       const dayMode = document.getElementById("otDayMode").value;
       const inTime = document.getElementById("otIn").value;
       const outTime = document.getElementById("otOut").value;
@@ -1849,6 +1785,7 @@
       document.getElementById("cfgLeaveIncCut").value = state.settings.leaveIncCut;
       document.getElementById("cfgNoPayThreshold").value = state.settings.noPayThreshold;
       document.getElementById("cardLimitInput").value = state.settings.cardLimit || "";
+      syncAttButtons();
       previewRates();
       updateInstPreview();
       updateExtraFinPreview();
@@ -2169,6 +2106,7 @@
       document.getElementById("cDate").value = info.cardEnd;
       document.getElementById("exDate").value = defDt;
       onDateChange();
+      syncAttButtons();
       toggleInstallmentBox();
       toggleExtraFinanceBox();
       renderAll();
