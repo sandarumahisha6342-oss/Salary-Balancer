@@ -64,6 +64,7 @@
     }
     .stat .lbl { font-size: 0.73rem; color: var(--muted); }
     .stat .val { font-size: 1.04rem; font-weight: 700; margin-top: 4px; word-break: break-word; }
+    .stat .sub-val { font-size: 0.71rem; color: var(--muted); margin-top: 4px; line-height: 1.35; }
     .pos { color: var(--green); }
     .neg { color: var(--red); }
     .warn { color: var(--amber); }
@@ -313,14 +314,17 @@
           <div class="stat">
             <div class="lbl">Set Limit / Unsettled Used</div>
             <div class="val warn" id="cLimitInfo">Not Set / 0.00</div>
+            <div class="sub-val" id="cLimitSubInfo">Only unsettled items hold card limit</div>
           </div>
           <div class="stat">
             <div class="lbl">Available Card Limit</div>
             <div class="val pos" id="cAvailLimit">Rs. 0.00</div>
+            <div class="sub-val">Settling any item adds limit back</div>
           </div>
           <div class="stat">
             <div class="lbl">Statement Card Total</div>
             <div class="val neg" id="cTotalExp">Rs. 0.00</div>
+            <div class="sub-val" id="cStmtBreakdown">Settled: Rs. 0.00 • Unsettled: Rs. 0.00</div>
           </div>
         </div>
       </div>
@@ -328,7 +332,7 @@
       <div class="card">
         <h3>Add Credit Card Expense / Existing or New Installment Plan (<span id="lblCardRange"></span>)</h3>
         <div class="form-row-2">
-          <label class="field">Start Date / Expense Date
+          <label class="field">Current / Next Due Date
             <input type="date" id="cDate" />
           </label>
           <label class="field">Category
@@ -357,7 +361,7 @@
               </select>
             </label>
           </div>
-          <label class="field" style="margin-bottom:0;">Plan Summary (Monthly • Total • Remaining Unsettled)
+          <label class="field" style="margin-bottom:0;">Plan Summary (Paid months go to past cycles • Remaining hold limit)
             <input type="text" id="cInstPreview" readonly />
           </label>
         </div>
@@ -446,7 +450,7 @@
       <div class="card">
         <h3>Add Additional Income / Additional Expense / Finance Plan (<span class="lbl-extra-cycle"></span>)</h3>
         <div class="form-row-2">
-          <label class="field">Start / Entry Date
+          <label class="field">Current / Next Due Date
             <input type="date" id="exDate" />
           </label>
           <label class="field">Type
@@ -473,7 +477,7 @@
               </select>
             </label>
           </div>
-          <label class="field" style="margin-bottom:0;">Finance Plan Summary (Monthly • Total • Remaining)
+          <label class="field" style="margin-bottom:0;">Finance Plan Summary (Paid months go to past cycles • Remaining in future)
             <input type="text" id="exFinPreview" readonly />
           </label>
         </div>
@@ -622,7 +626,7 @@
       const remUnsettled = perMonth * remMonths;
 
       document.getElementById("cInstPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Tot: Rs. ${fmt(totalPlan)} • Rem Hold (${remMonths}m): Rs. ${fmt(remUnsettled)}`;
+        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) Freed • Rem Hold (${remMonths}m): Rs. ${fmt(remUnsettled)}`;
     }
 
     function toggleExtraFinanceBox() {
@@ -941,8 +945,10 @@
         const perMonth = Number(((mode === "total" ? (amt / months) : amt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
 
+        // Shift backward by paidMonths so the first unpaid installment lands on baseDate
         for (let i = 0; i < months; i++) {
-          const instDate = fmtIso(by, bm + i, bd);
+          const monthOffset = i - paidMonths;
+          const instDate = fmtIso(by, bm + monthOffset, bd);
           const instCycle = dateToSalaryCycle(instDate, ym);
           state.extraLogs.push({
             id: Date.now() + i,
@@ -958,7 +964,7 @@
         document.getElementById("exDesc").value = "";
         document.getElementById("exAmt").value = "";
         updateExtraFinPreview();
-        saveState(`Added ${months}-month finance "${desc}" (${paidMonths} paid)`);
+        saveState(`Added ${months}-month finance "${desc}" (${paidMonths} paid in past cycles)`);
         return;
       }
 
@@ -1009,8 +1015,11 @@
         const perMonth = Number(((mode === "total" ? (rawAmt / months) : rawAmt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
 
+        // Shift backward by paidMonths so paid installments fall into past cycles (not blocking limit)
+        // and the first unsettled installment falls on baseDate (current cycle)
         for (let i = 0; i < months; i++) {
-          const instDate = fmtIso(by, bm + i, bd);
+          const monthOffset = i - paidMonths;
+          const instDate = fmtIso(by, bm + monthOffset, bd);
           const instCycle = dateToCardCycle(instDate, ym);
           const isSettled = i < paidMonths;
           state.cardLogs.push({
@@ -1026,7 +1035,7 @@
         document.getElementById("cDesc").value = "";
         document.getElementById("cAmt").value = "";
         updateInstPreview();
-        saveState(`Added ${months}-month plan "${rawDesc}" (${paidMonths} settled)`);
+        saveState(`Added ${months}-month plan "${rawDesc}" (${paidMonths} settled • ${months - paidMonths} holding limit)`);
         return;
       }
 
@@ -1049,7 +1058,11 @@
       const item = state.cardLogs.find(x => x.id === id);
       if (!item) return;
       item.settled = !item.settled;
-      saveState(item.settled ? `Marked "${item.desc}" as settled` : `Marked "${item.desc}" as unsettled`);
+      saveState(
+        item.settled
+          ? `Settled "${item.desc}" — Rs. ${fmt(item.amount)} added back to Available Card Limit`
+          : `Unsettled "${item.desc}" — Rs. ${fmt(item.amount)} deducted from Available Card Limit`
+      );
     }
 
     function deleteCardRow(id) {
@@ -1186,12 +1199,16 @@
       const cardStats = computeCardLimitStats();
       const cRows = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) === ym);
       const stmtTotal = cRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const stmtSettled = cRows.filter(x => Boolean(x.settled)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const stmtUnsettled = cRows.filter(x => !x.settled).reduce((s, x) => s + (Number(x.amount) || 0), 0);
 
       document.getElementById("cLimitInfo").textContent =
         `${cardStats.totalLimit > 0 ? "Rs. " + fmt(cardStats.totalLimit) : "Not Set"} / Rs. ${fmt(cardStats.unsettledTotal)}`;
       document.getElementById("cAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
       document.getElementById("cAvailLimit").className = `val ${cardStats.availableLimit < 0 ? "neg" : "pos"}`;
       document.getElementById("cTotalExp").textContent = `Rs. ${fmt(stmtTotal)}`;
+      document.getElementById("cStmtBreakdown").textContent =
+        `Settled: Rs. ${fmt(stmtSettled)} • Unsettled: Rs. ${fmt(stmtUnsettled)}`;
 
       const cBody = document.getElementById("cBody");
       cBody.innerHTML = "";
