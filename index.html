@@ -299,13 +299,18 @@
       display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end;
       margin-bottom: 12px;
     }
+    .stmt-pay-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 12px;
+    }
     label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); font-weight: 600; min-width: 0; }
 
     input, select, button.btn {
       width: 100%; padding: 10px 10px; border-radius: 9px; border: 1px solid var(--border);
       background: var(--card-2); color: var(--text); font-size: 0.86rem; height: 42px; min-width: 0;
     }
-    input[readonly] { opacity: 0.88; background: var(--input-ro); }
+    input[readonly] { opacity: 0.92; background: var(--input-ro); font-weight: 700; }
     button.btn-primary {
       background: var(--accent); color: var(--accent-ink); font-weight: 700;
       border: none; cursor: pointer; height: 44px; font-size: 0.9rem;
@@ -406,8 +411,6 @@
     html[data-mode="dark"] .badge-due-soon { color: #fcd34d; }
     .badge-work { background: rgba(34,197,94,0.18); color: var(--green); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     html[data-mode="dark"] .badge-work { color: #86efac; }
-    .badge-unsettled { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
-    html[data-mode="dark"] .badge-unsettled { color: #fcd34d; }
     .badge-settled { background: rgba(34,197,94,0.18); color: var(--green); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     html[data-mode="dark"] .badge-settled { color: #86efac; }
     .badge-inst { background: rgba(168,85,247,0.18); color: var(--purple); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
@@ -425,6 +428,9 @@
     }
     .inst-box.show { display: block; }
 
+    @media (max-width: 640px) {
+      .stmt-pay-bar { grid-template-columns: 1fr; }
+    }
     @media (max-width: 480px) {
       .form-row-2, .form-row-3, .att-btn-bar { grid-template-columns: 1fr; }
       .kv-table { font-size: 0.75rem; }
@@ -696,19 +702,19 @@
         </div>
         <div class="grid-3" style="margin-bottom:0;">
           <div class="stat">
-            <div class="lbl">Set Limit / Unsettled Used</div>
+            <div class="lbl">Set Limit / Net Card Hold</div>
             <div class="val warn" id="cLimitInfo">Not Set / 0.00</div>
-            <div class="sub-val" id="cLimitSubInfo">All unsettled items across cycles</div>
+            <div class="sub-val" id="cLimitSubInfo">All cycles total minus total paid</div>
           </div>
           <div class="stat">
             <div class="lbl">Available Card Limit</div>
             <div class="val pos" id="cAvailLimit">Rs. 0.00</div>
-            <div class="sub-val" id="cAvailSubInfo">Settling any item adds limit back</div>
+            <div class="sub-val" id="cAvailSubInfo">Paying bill adds limit back</div>
           </div>
           <div class="stat">
-            <div class="lbl">Statement Card Total</div>
+            <div class="lbl">Statement Remaining Due</div>
             <div class="val neg" id="cTotalExp">Rs. 0.00</div>
-            <div class="sub-val" id="cStmtBreakdown">Settled: Rs. 0.00 • Unsettled: Rs. 0.00</div>
+            <div class="sub-val" id="cStmtBreakdown">Total: Rs. 0.00 • Paid: Rs. 0.00</div>
           </div>
         </div>
       </div>
@@ -766,43 +772,39 @@
       <div class="card">
         <div class="card-head-row">
           <h3>Credit Card Statement Expenses (<span id="lblCardListRange"></span>)</h3>
-          <button type="button" class="btn-settle-all" id="btnSettleAllCycle" onclick="settleAllInCycle()">Settle All in Cycle</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-settle-all" id="btnSettleAllCycle" onclick="payFullStatement()">Pay Full Statement</button>
+            <button type="button" class="btn-sub" id="btnResetStmtPay" onclick="resetStatementPayment()">Reset Paid</button>
+          </div>
         </div>
+
+        <div class="stmt-pay-bar">
+          <label class="field">Statement Total (Auto — Read Only)
+            <input type="text" id="stmtTotalReadonly" readonly />
+          </label>
+          <label class="field">Bill Paid Towards Statement (Rs.)
+            <input type="number" step="0.01" min="0" id="stmtPaidInput" placeholder="e.g. 15000" oninput="updateStmtPayPreview()" />
+          </label>
+          <label class="field">Remaining Statement Due (Auto)
+            <input type="text" id="stmtRemReadonly" readonly />
+          </label>
+        </div>
+        <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+          <button type="button" class="btn-limit" onclick="saveStatementPayment()">Save Bill Payment</button>
+        </div>
+
         <div class="table-wrap">
-          <table style="min-width:650px;">
+          <table style="min-width:600px;">
             <thead>
               <tr>
                 <th>Date</th>
                 <th>Item / Plan</th>
                 <th>Category</th>
-                <th>Status</th>
                 <th class="right">Amount (Rs.)</th>
                 <th class="right">Actions</th>
               </tr>
             </thead>
             <tbody id="cBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head-row">
-          <h3>All Unsettled Card Items (Holding Card Limit Across All Cycles)</h3>
-          <span class="sub-pill" id="lblAllUnsettledTotal">Total Unsettled: Rs. 0.00</span>
-        </div>
-        <div class="table-wrap">
-          <table style="min-width:650px;">
-            <thead>
-              <tr>
-                <th>Cycle</th>
-                <th>Date</th>
-                <th>Item / Plan</th>
-                <th>Category</th>
-                <th class="right">Amount (Rs.)</th>
-                <th class="right">Actions</th>
-              </tr>
-            </thead>
-            <tbody id="cUnsettledBody"></tbody>
           </table>
         </div>
       </div>
@@ -835,7 +837,7 @@
 
       <div class="card">
         <div class="card-head-row">
-          <h3>All Unpaid Finance / Extra Installments (Upcoming & Overdue)</h3>
+          <h3>All Unpaid Finance Installments (Upcoming & Overdue)</h3>
           <span class="sub-pill" id="lblAllUnpaidFinTotal">Total Unpaid: Rs. 0.00</span>
         </div>
         <div class="table-wrap">
@@ -1201,7 +1203,7 @@
       const amt = parseFloat(document.getElementById("cAmt").value) || 0;
       const perMonth = mode === "total" ? (amt / months) : amt;
       document.getElementById("cInstPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) Freed • Rem Hold (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
+        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) in past cycles • Rem (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
     }
 
     function toggleExtraFinanceBox() {
@@ -1254,6 +1256,7 @@
         annualLeave: 14, priorTakenLeave: 0, leaveIncCut: 1500, noPayThreshold: 1.5,
         colorMode: "dark", themePreset: "ocean"
       },
+      cardPayments: {},
       otLogs: [], cardLogs: [], extraLogs: []
     };
 
@@ -1266,6 +1269,7 @@
               const p = JSON.parse(raw);
               return {
                 settings: { ...defaultState.settings, ...(p.settings || {}) },
+                cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
                 otLogs: Array.isArray(p.otLogs) ? p.otLogs : [],
                 cardLogs: Array.isArray(p.cardLogs) ? p.cardLogs : [],
                 extraLogs: Array.isArray(p.extraLogs) ? p.extraLogs : []
@@ -1295,6 +1299,57 @@
       const val = parseFloat(document.getElementById("cardLimitInput").value);
       state.settings.cardLimit = isNaN(val) ? 0 : Math.max(0, Number(val.toFixed(2)));
       saveState(`Credit Card Limit updated to Rs. ${fmt(state.settings.cardLimit)}`, prev);
+    }
+
+    function getCycleCardTotals(ym) {
+      const rows = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) === ym);
+      const statementTotal = rows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const paid = Math.max(0, Number((state.cardPayments && state.cardPayments[ym]) || 0));
+      const remainingDue = Math.max(0, statementTotal - paid);
+      return { rows, statementTotal, paid, remainingDue };
+    }
+
+    function updateStmtPayPreview() {
+      const ym = document.getElementById("periodSelect").value;
+      const { statementTotal } = getCycleCardTotals(ym);
+      const paid = Math.max(0, parseFloat(document.getElementById("stmtPaidInput").value) || 0);
+      const rem = Math.max(0, statementTotal - paid);
+      document.getElementById("stmtTotalReadonly").value = `Rs. ${fmt(statementTotal)}`;
+      document.getElementById("stmtRemReadonly").value = `Rs. ${fmt(rem)}`;
+    }
+
+    function saveStatementPayment() {
+      const ym = document.getElementById("periodSelect").value;
+      const { statementTotal } = getCycleCardTotals(ym);
+      let paid = Math.max(0, parseFloat(document.getElementById("stmtPaidInput").value) || 0);
+      if (paid > statementTotal) {
+        paid = statementTotal;
+        showStatus(`Capped payment to Statement Total (Rs. ${fmt(statementTotal)})`);
+      }
+      const prev = cloneObj(state);
+      if (!state.cardPayments) state.cardPayments = {};
+      state.cardPayments[ym] = Number(paid.toFixed(2));
+      saveState(`Saved Rs. ${fmt(paid)} bill payment for ${ym}`, prev);
+    }
+
+    function payFullStatement() {
+      const ym = document.getElementById("periodSelect").value;
+      const { statementTotal, paid } = getCycleCardTotals(ym);
+      if (statementTotal <= 0) return showStatus("No statement total to pay");
+      if (paid >= statementTotal) return showStatus("Statement already paid in full");
+      const prev = cloneObj(state);
+      if (!state.cardPayments) state.cardPayments = {};
+      state.cardPayments[ym] = Number(statementTotal.toFixed(2));
+      saveState(`Settled full statement (Rs. ${fmt(statementTotal)}) for ${ym}`, prev);
+    }
+
+    function resetStatementPayment() {
+      const ym = document.getElementById("periodSelect").value;
+      const paid = Number((state.cardPayments && state.cardPayments[ym]) || 0);
+      if (paid <= 0) return showStatus("No bill payment to reset for this cycle");
+      const prev = cloneObj(state);
+      if (state.cardPayments) delete state.cardPayments[ym];
+      saveState(`Reset bill payment for ${ym} (Undo available)`, prev);
     }
 
     function jumpToTodayCycle() {
@@ -1488,10 +1543,18 @@
 
     function computeCardLimitStats() {
       const totalLimit = Number(state.settings.cardLimit) || 0;
-      const unsettledTotal = state.cardLogs.filter(x => !x.settled).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const settledTotal = state.cardLogs.filter(x => Boolean(x.settled)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const rawAvailable = totalLimit - unsettledTotal;
-      return { totalLimit, unsettledTotal, settledTotal, availableLimit: Math.max(0, rawAvailable), exceededAmount: rawAvailable < 0 ? Math.abs(rawAvailable) : 0 };
+      const allCardTotal = state.cardLogs.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const allPaidTotal = Object.values(state.cardPayments || {}).reduce((s, v) => s + Math.max(0, Number(v) || 0), 0);
+      const netHold = Math.max(0, allCardTotal - allPaidTotal);
+      const rawAvailable = totalLimit - netHold;
+      return {
+        totalLimit,
+        allCardTotal,
+        allPaidTotal,
+        netHold,
+        availableLimit: Math.max(0, rawAvailable),
+        exceededAmount: rawAvailable < 0 ? Math.abs(rawAvailable) : 0
+      };
     }
 
     function computeCycleExtra(ym) {
@@ -1586,25 +1649,6 @@
       state.cardLogs.push({ id: Date.now(), cycle: dateToCardCycle(baseDate, ym), date: baseDate, desc: rawDesc, category, amount: Number(rawAmt.toFixed(2)), settled: false });
       document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
       saveState(`Added card expense "${rawDesc}"`, prev);
-    }
-
-    function toggleSettled(id) {
-      const prev = cloneObj(state);
-      const item = state.cardLogs.find(x => x.id === id);
-      if (!item) return;
-      item.settled = !item.settled;
-      saveState(item.settled ? `Settled "${item.desc}"` : `Unsettled "${item.desc}"`, prev);
-    }
-
-    function settleAllInCycle() {
-      const ym = document.getElementById("periodSelect").value;
-      const unsettledInCycle = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) === ym && !x.settled);
-      if (unsettledInCycle.length === 0) return showStatus(`All items in cycle ${ym} are already settled`);
-      const totalFreed = unsettledInCycle.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      if (!window.confirm(`Settle all ${unsettledInCycle.length} unsettled item(s) in cycle ${ym}? (Rs. ${fmt(totalFreed)})`)) return;
-      const prev = cloneObj(state);
-      unsettledInCycle.forEach(item => { item.settled = true; });
-      saveState(`Settled ${unsettledInCycle.length} item(s) in ${ym}`, prev);
     }
 
     function getInstallmentPlanBase(desc) {
@@ -1785,42 +1829,38 @@
       `;
 
       const cardStats = computeCardLimitStats();
-      const cRows = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) === ym);
-      const stmtTotal = cRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const stmtSettled = cRows.filter(x => Boolean(x.settled)).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const stmtUnsettledRows = cRows.filter(x => !x.settled);
-      const stmtUnsettled = stmtUnsettledRows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const cardCycle = getCycleCardTotals(ym);
 
-      const settleAllBtn = document.getElementById("btnSettleAllCycle");
-      if (settleAllBtn) {
-        settleAllBtn.disabled = stmtUnsettledRows.length === 0;
-        settleAllBtn.textContent = stmtUnsettledRows.length > 0 ? `Settle All in Cycle (${stmtUnsettledRows.length})` : `All Settled in Cycle`;
+      document.getElementById("stmtTotalReadonly").value = `Rs. ${fmt(cardCycle.statementTotal)}`;
+      const stmtPaidEl = document.getElementById("stmtPaidInput");
+      if (document.activeElement !== stmtPaidEl) {
+        stmtPaidEl.value = cardCycle.paid ? cardCycle.paid : "";
       }
+      document.getElementById("stmtRemReadonly").value = `Rs. ${fmt(cardCycle.remainingDue)}`;
 
-      document.getElementById("cLimitInfo").textContent = `${cardStats.totalLimit > 0 ? "Rs. " + fmt(cardStats.totalLimit) : "Not Set"} / Rs. ${fmt(cardStats.unsettledTotal)}`;
-      document.getElementById("cLimitSubInfo").textContent = `Settled Total (All): Rs. ${fmt(cardStats.settledTotal)}`;
+      const payFullBtn = document.getElementById("btnSettleAllCycle");
+      if (payFullBtn) {
+        payFullBtn.disabled = cardCycle.remainingDue <= 0;
+        payFullBtn.textContent = cardCycle.remainingDue > 0 ? `Pay Full (Rs. ${fmt(cardCycle.remainingDue)})` : `Statement Paid`;
+      }
+      const resetPayBtn = document.getElementById("btnResetStmtPay");
+      if (resetPayBtn) resetPayBtn.disabled = cardCycle.paid <= 0;
+
+      document.getElementById("cLimitInfo").textContent = `${cardStats.totalLimit > 0 ? "Rs. " + fmt(cardStats.totalLimit) : "Not Set"} / Rs. ${fmt(cardStats.netHold)}`;
+      document.getElementById("cLimitSubInfo").textContent = `Total Paid (All): Rs. ${fmt(cardStats.allPaidTotal)}`;
       document.getElementById("cAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
       document.getElementById("cAvailLimit").className = `val ${cardStats.exceededAmount > 0 ? "neg" : "pos"}`;
-      document.getElementById("cAvailSubInfo").textContent = cardStats.exceededAmount > 0 ? `Over limit by Rs. ${fmt(cardStats.exceededAmount)}` : `Settling adds limit back`;
-      document.getElementById("cTotalExp").textContent = `Rs. ${fmt(stmtTotal)}`;
-      document.getElementById("cStmtBreakdown").textContent = `Settled: Rs. ${fmt(stmtSettled)} • Unsettled: Rs. ${fmt(stmtUnsettled)}`;
+      document.getElementById("cAvailSubInfo").textContent = cardStats.exceededAmount > 0 ? `Over limit by Rs. ${fmt(cardStats.exceededAmount)}` : `Bill payments free limit`;
+      document.getElementById("cTotalExp").textContent = `Rs. ${fmt(cardCycle.remainingDue)}`;
+      document.getElementById("cStmtBreakdown").textContent = `Total: Rs. ${fmt(cardCycle.statementTotal)} • Paid: Rs. ${fmt(cardCycle.paid)}`;
 
       const cBody = document.getElementById("cBody");
-      cBody.innerHTML = cRows.length === 0
-        ? `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No card items in ${info.cardStart} → ${info.cardEnd}.</td></tr>`
-        : cRows.map(item => {
-            const isSettled = Boolean(item.settled);
-            const isDueOverdue = !isSettled && todayIso > info.cardDueDate;
-            const statusBadge = isSettled ? `<span class="badge-settled">Settled</span>` : (isDueOverdue ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-unsettled">Due ${info.cardDueDate}</span>`);
+      cBody.innerHTML = cardCycle.rows.length === 0
+        ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No card items in ${info.cardStart} → ${info.cardEnd}.</td></tr>`
+        : cardCycle.rows.map(item => {
             const catBadge = item.category === "Installment" ? `<span class="badge-inst">Installment</span>` : item.category;
-            return `<tr class="${isSettled ? "settled-row" : (isDueOverdue ? "overdue-row" : "")}"><td>${item.date}</td><td>${item.desc}</td><td>${catBadge}</td><td>${statusBadge}</td><td class="right">${fmt(item.amount)}</td><td class="right" style="white-space:nowrap;"><button type="button" class="btn-settle ${isSettled ? "done" : ""}" onclick="toggleSettled(${item.id})">${isSettled ? "Unsettle" : "Settle"}</button> <button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button></td></tr>`;
+            return `<tr><td>${item.date}</td><td>${item.desc}</td><td>${catBadge}</td><td class="right">${fmt(item.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button></td></tr>`;
           }).join("");
-
-      const allUnsettled = state.cardLogs.filter(x => !x.settled).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-      document.getElementById("lblAllUnsettledTotal").textContent = `Total Unsettled: Rs. ${fmt(cardStats.unsettledTotal)} (${allUnsettled.length} items)`;
-      document.getElementById("cUnsettledBody").innerHTML = allUnsettled.length === 0
-        ? `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No unsettled card items.</td></tr>`
-        : allUnsettled.map(item => `<tr><td>${item.cycle || dateToCardCycle(item.date, ym)}</td><td>${item.date}</td><td>${item.desc}</td><td>${item.category === "Installment" ? `<span class="badge-inst">Installment</span>` : item.category}</td><td class="right">${fmt(item.amount)}</td><td class="right" style="white-space:nowrap;"><button type="button" class="btn-settle" onclick="toggleSettled(${item.id})">Settle</button> <button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button></td></tr>`).join("");
 
       const extra = computeCycleExtra(ym);
       document.getElementById("exTotalInc").textContent = `Rs. ${fmt(extra.extraIncome)}`;
@@ -1833,8 +1873,10 @@
             const isInc = entry.type === "income", isFin = entry.type === "finance";
             const isOverdue = isFin && !entry.paid && entry.date < todayIso;
             const typeBadge = isInc ? `<span class="badge-inc">Income</span>` : (isFin ? `<span class="badge-fin">Finance Plan</span>` : `<span class="badge-exp">This Month Exp</span>`);
-            const statusCell = isFin ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>${isOverdue ? ` <span class="badge-overdue">OVERDUE</span>` : ""}` : `<span style="color:var(--muted); font-size:0.72rem;">Salary Ded</span>`;
-            return `<tr class="${entry.paid ? "settled-row" : (isOverdue ? "overdue-row" : "")}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${typeBadge}</td><td>${statusCell}</td><td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td></tr>`;
+            const statusCell = isFin
+              ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>${isOverdue ? ` <span class="badge-overdue">OVERDUE</span>` : ""}`
+              : `<span class="badge-settled">Applied</span>`;
+            return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${typeBadge}</td><td>${statusCell}</td><td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td></tr>`;
           }).join("");
 
       document.getElementById("lblAllUnpaidFinTotal").textContent = `Total Unpaid: Rs. ${fmt(extra.remainingFinanceAll)} (${extra.allUnpaidFinance.length} items)`;
@@ -1845,7 +1887,7 @@
             return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isOverdue ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-due-soon">UPCOMING</span>`}</td><td class="right neg">-${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button></td></tr>`;
           }).join("");
 
-      const cardSettlementDue = stmtUnsettled;
+      const cardSettlementDue = cardCycle.remainingDue;
       const finalBal = sal.netSalary + extra.extraIncome - extra.extraOutflow - cardSettlementDue;
 
       document.getElementById("sumAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
@@ -1862,8 +1904,9 @@
         <tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
         <tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
         <tr><td>Finance Installments (${ym} — From 1st)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
-        <tr><td>Card Statement Due (${info.cardDueDate} • From 25th Sal)</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardSettlementDue)}</td></tr>
-        <tr><td>Card Total Limit / Unsettled Used</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.unsettledTotal)}</td></tr>
+        <tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr>
+        <tr><td>Card Remaining Due (${info.cardDueDate} • From 25th Sal)</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardSettlementDue)}</td></tr>
+        <tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr>
         <tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
         <tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
       `;
@@ -1886,7 +1929,13 @@
       reader.onload = () => {
         try {
           const p = JSON.parse(reader.result);
-          state = { settings: { ...defaultState.settings, ...(p.settings || {}) }, otLogs: p.otLogs || [], cardLogs: p.cardLogs || [], extraLogs: p.extraLogs || [] };
+          state = {
+            settings: { ...defaultState.settings, ...(p.settings || {}) },
+            cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
+            otLogs: p.otLogs || [],
+            cardLogs: p.cardLogs || [],
+            extraLogs: p.extraLogs || []
+          };
           saveState("Imported backup successfully", prev);
         } catch (err) { showStatus("Invalid backup JSON file"); }
       };
@@ -1900,6 +1949,7 @@
       const prev = cloneObj(state);
       state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
+      if (state.cardPayments) delete state.cardPayments[ym];
       state.extraLogs = (state.extraLogs || []).filter(x => dateToCalendarMonth(x.date, ym) !== ym);
       saveState(`Cleared data for cycle ${ym}`, prev);
     }
