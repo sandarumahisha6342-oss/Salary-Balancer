@@ -201,18 +201,13 @@
       background: var(--surface); border: 1px solid var(--border);
       color: var(--text); font-weight: 600;
     }
-    .swipe-dots {
-      display: flex; align-items: center; gap: 5px;
-    }
+    .swipe-dots { display: flex; align-items: center; gap: 5px; }
     .swipe-dot {
       width: 7px; height: 7px; border-radius: 999px;
       background: var(--border); transition: all 0.2s ease;
     }
-    .swipe-dot.active {
-      width: 20px; background: var(--accent);
-    }
+    .swipe-dot.active { width: 20px; background: var(--accent); }
 
-    /* FACEBOOK-STYLE BOTTOM BUBBLE / ICON NAVIGATION BAR */
     .bottom-nav-wrap {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
       padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
@@ -233,9 +228,7 @@
       background: transparent; color: var(--muted); cursor: pointer;
       transition: all 0.18s ease; min-width: 0;
     }
-    .b-tab-btn:hover {
-      color: var(--text); background: var(--accent-soft);
-    }
+    .b-tab-btn:hover { color: var(--text); background: var(--accent-soft); }
     .b-tab-btn.active {
       color: var(--accent);
       background: var(--accent-soft);
@@ -369,9 +362,7 @@
       border: 1px solid rgba(255, 255, 255, 0.35);
     }
 
-    .mini-note {
-      font-size: 0.73rem; color: var(--muted); margin-bottom: 10px;
-    }
+    .mini-note { font-size: 0.73rem; color: var(--muted); margin-bottom: 10px; }
 
     button.btn-settle-all {
       background: rgba(34,197,94,0.18); color: var(--green); border: 1px solid rgba(34,197,94,0.45);
@@ -402,6 +393,7 @@
     tr.merc-row { background: rgba(168, 85, 247, 0.14); }
     tr.half-row { background: rgba(245, 158, 11, 0.1); }
     tr.leave-row { background: rgba(239, 68, 68, 0.1); }
+    tr.overdue-row { background: rgba(239, 68, 68, 0.18) !important; }
     tr.settled-row { opacity: 0.65; }
     tfoot td { font-weight: 700; background: var(--table-head); border-top: 2px solid var(--border); }
     .right { text-align: right; }
@@ -425,6 +417,10 @@
     html[data-mode="dark"] .badge-half { color: #fcd34d; }
     .badge-leave { background: rgba(239,68,68,0.18); color: var(--red); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     html[data-mode="dark"] .badge-leave { color: #fca5a5; }
+    .badge-overdue { background: rgba(239,68,68,0.26); color: #ef4444; border: 1px solid rgba(239,68,68,0.45); padding: 2px 6px; border-radius: 6px; font-size: 0.68rem; font-weight: 800; }
+    html[data-mode="dark"] .badge-overdue { color: #fca5a5; }
+    .badge-due-soon { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 6px; border-radius: 6px; font-size: 0.68rem; font-weight: 700; }
+    html[data-mode="dark"] .badge-due-soon { color: #fcd34d; }
     .badge-work { background: rgba(34,197,94,0.18); color: var(--green); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     html[data-mode="dark"] .badge-work { color: #86efac; }
     .badge-unsettled { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
@@ -461,7 +457,7 @@
     <div class="top-row">
       <div>
         <h1>SALARY + ATTENDANCE, LEAVE & CREDIT</h1>
-        <p>Salary 11→10 (Inc 10th • Sal 25th) • Leave/Half-Day 1→30/31 • Card 06→06</p>
+        <p>Salary 11→10 (Inc 10th • Sal 25th) • Leave/Half-Day & Extra Finance 1→30/31 • Card 06→06</p>
       </div>
       <div class="header-controls">
         <button type="button" class="btn-sub" id="btnUndo" onclick="undoStep()" title="Undo (Max 5 steps)" disabled>↩ Undo (0)</button>
@@ -849,6 +845,27 @@
       </div>
 
       <div class="card">
+        <div class="card-head-row">
+          <h3>All Unpaid Finance / Extra Installments (Upcoming & Overdue)</h3>
+          <span class="sub-pill" id="lblAllUnpaidFinTotal">Total Unpaid: Rs. 0.00</span>
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:620px;">
+            <thead>
+              <tr>
+                <th>Due Date</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th class="right">Amount (Rs.)</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="sumUnpaidFinBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
         <h3>Backup & Cycle Controls</h3>
         <div style="display:flex; flex-wrap:wrap; gap:8px;">
           <button type="button" class="btn-sub" onclick="exportBackup()">Export JSON Backup</button>
@@ -906,7 +923,7 @@
               </select>
             </label>
           </div>
-          <label class="field" style="margin-bottom:0;">Finance Plan Summary (Paid months go to past cycles • Remaining in future)
+          <label class="field" style="margin-bottom:0;">Finance Plan Summary (Visible from start of due month • Turns RED if overdue)
             <input type="text" id="exFinPreview" readonly />
           </label>
         </div>
@@ -1460,7 +1477,6 @@
         meal = trp > 6.9 ? Number(state.settings.meal) : 0;
         dw = 0;
       } else if (isSat) {
-        // Saturday: No Normal OT; Double OT 13:30 (1:30 PM) -> 17:00 (5:00 PM); Triple OT after 17:00 (5:00 PM)
         norm = 0;
         const dblStart = Math.max(inDec, SAT_DBL_START_DEC);
         const dblEnd = Math.min(outDec, SAT_TRP_START_DEC);
@@ -1679,7 +1695,14 @@
 
     function computeCycleExtra(ym) {
       const allExtra = state.extraLogs || [];
-      const rows = allExtra.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) === ym);
+      // Finance installments match by calendar month (visible from the 1st of their due month)
+      // Other extra income/expense match by cycle (or calendar month fallback)
+      const rows = allExtra.filter(x => {
+        if (x.type === "finance") {
+          return dateToCalendarMonth(x.date, ym) === ym;
+        }
+        return (x.cycle || dateToSalaryCycle(x.date, ym)) === ym;
+      });
       const extraIncome = rows
         .filter(x => x.type === "income")
         .reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -1690,11 +1713,14 @@
         .filter(x => x.type === "finance")
         .reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const extraOutflow = extraExpenseOnly + cycleFinance;
-      const remainingFinanceAll = allExtra
+      const allUnpaidFinance = allExtra
         .filter(x => x.type === "finance" && !x.paid)
+        .slice()
+        .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const remainingFinanceAll = allUnpaidFinance
         .reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const netExtra = extraIncome - extraOutflow;
-      return { rows, extraIncome, extraExpenseOnly, cycleFinance, extraOutflow, remainingFinanceAll, netExtra };
+      return { rows, extraIncome, extraExpenseOnly, cycleFinance, extraOutflow, remainingFinanceAll, allUnpaidFinance, netExtra };
     }
 
     function addExtraRow() {
@@ -1722,10 +1748,10 @@
         for (let i = 0; i < months; i++) {
           const monthOffset = i - paidMonths;
           const instDate = fmtIso(by, bm + monthOffset, bd);
-          const instCycle = dateToSalaryCycle(instDate, ym);
+          const instCalMonth = dateToCalendarMonth(instDate, ym);
           state.extraLogs.push({
             id: Date.now() + i,
-            cycle: instCycle,
+            cycle: instCalMonth,
             date: instDate,
             type: "finance",
             desc: `${desc} (${i + 1}/${months})`,
@@ -1737,7 +1763,7 @@
         document.getElementById("exDesc").value = "";
         document.getElementById("exAmt").value = "";
         updateExtraFinPreview();
-        saveState(`Added ${months}-month finance "${desc}" (${paidMonths} paid in past cycles)`, prev);
+        saveState(`Added ${months}-month finance "${desc}" (shows from 1st of each due month)`, prev);
         return;
       }
 
@@ -2000,6 +2026,7 @@
     function renderAll() {
       const ym = document.getElementById("periodSelect").value || dateToSalaryCycle(getTodayIso(), "2026-12");
       const info = getCycleInfo(ym);
+      const todayIso = getTodayIso();
 
       document.getElementById("lblDateRange").textContent = `${info.salStart} → ${info.salEnd}`;
       document.getElementById("lblAttendanceMonth").textContent = `Leave/Half-Day Month: ${ym}-01 → ${ym} (1–30/31)`;
@@ -2007,7 +2034,7 @@
       document.getElementById("lblCardRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
       document.getElementById("lblCardListRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
       document.querySelectorAll(".lbl-extra-cycle").forEach(el => {
-        el.textContent = `${info.salStart} → ${info.salEnd}`;
+        el.textContent = `${ym} (Finance 1→End • Inc/Exp ${info.salStart} → ${info.salEnd})`;
       });
 
       document.getElementById("cfgBasic").value = state.settings.basic;
@@ -2225,27 +2252,57 @@
       const exBody = document.getElementById("exBody");
       exBody.innerHTML = "";
       if (extra.rows.length === 0) {
-        exBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No additional income, expenses, or finance items in ${info.salStart} → ${info.salEnd}.</td></tr>`;
+        exBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No additional income, expenses, or finance items in ${ym}.</td></tr>`;
       } else {
         extra.rows.forEach(entry => {
           const isInc = entry.type === "income";
           const isFin = entry.type === "finance";
+          const isOverdue = isFin && !entry.paid && entry.date < todayIso;
           const typeBadge = isInc
             ? `<span class="badge-inc">Additional Income</span>`
             : (isFin
                 ? `<span class="badge-fin">Finance Plan</span>`
                 : `<span class="badge-exp">Additional Expense</span>`);
+          const dueBadge = isOverdue ? ` <span class="badge-overdue">OVERDUE</span>` : "";
           const statusCell = isFin
-            ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>`
+            ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>${dueBadge}`
             : `<span style="color:var(--muted); font-size:0.72rem;">—</span>`;
+          const rowCls = entry.paid ? "settled-row" : (isOverdue ? "overdue-row" : "");
           exBody.innerHTML += `
-            <tr class="${entry.paid ? "settled-row" : ""}">
-              <td>${entry.date}</td>
+            <tr class="${rowCls}">
+              <td class="${isOverdue ? "neg" : ""}">${entry.date}</td>
               <td>${entry.desc}</td>
               <td>${typeBadge}</td>
               <td>${statusCell}</td>
               <td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td>
               <td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td>
+            </tr>
+          `;
+        });
+      }
+
+      // Balance tab: All Unpaid Finance / Extra Installments
+      document.getElementById("lblAllUnpaidFinTotal").textContent =
+        `Total Unpaid: Rs. ${fmt(extra.remainingFinanceAll)} (${extra.allUnpaidFinance.length} items)`;
+      const sumUnpaidFinBody = document.getElementById("sumUnpaidFinBody");
+      sumUnpaidFinBody.innerHTML = "";
+      if (extra.allUnpaidFinance.length === 0) {
+        sumUnpaidFinBody.innerHTML = `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No unpaid finance installments!</td></tr>`;
+      } else {
+        extra.allUnpaidFinance.forEach(entry => {
+          const isOverdue = entry.date < todayIso;
+          const statusBadge = isOverdue
+            ? `<span class="badge-overdue">OVERDUE</span>`
+            : `<span class="badge-due-soon">UPCOMING</span>`;
+          sumUnpaidFinBody.innerHTML += `
+            <tr class="${isOverdue ? "overdue-row" : ""}">
+              <td class="${isOverdue ? "neg" : ""}">${entry.date}</td>
+              <td>${entry.desc}</td>
+              <td>${statusBadge}</td>
+              <td class="right neg">-${fmt(entry.amount)}</td>
+              <td class="right" style="white-space:nowrap;">
+                <button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button>
+              </td>
             </tr>
           `;
         });
@@ -2267,7 +2324,7 @@
         <tr><td>Additional Income</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
         <tr><td>Credit Card Statement (${info.cardStart} → ${info.cardEnd})</td><td class="right neg">-Rs. ${fmt(stmtTotal)}</td></tr>
         <tr><td>Additional Expenses</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
-        <tr><td>Finance Installments (This Cycle)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
+        <tr><td>Finance Installments (${ym} — Visible from 1st)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
         <tr><td>Card Total Limit / Unsettled Used</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.unsettledTotal)}</td></tr>
         <tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
         <tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
@@ -2315,7 +2372,10 @@
       const prev = cloneObj(state);
       state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
-      state.extraLogs = (state.extraLogs || []).filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
+      state.extraLogs = (state.extraLogs || []).filter(x => {
+        if (x.type === "finance") return dateToCalendarMonth(x.date, ym) !== ym;
+        return (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym;
+      });
       saveState(`Cleared data for cycle ${ym}`, prev);
     }
 
