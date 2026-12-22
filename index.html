@@ -1048,18 +1048,15 @@
       const parts = (ym || dateToSalaryCycle(getTodayIso(), "2026-12")).split("-").map(Number);
       const y = parts[0], m = parts[1];
 
-      // OT Range: 11th of prev month -> 10th of selected month; Main Salary paid 25th (+15 days after 10th)
       const salStart = fmtIso(y, m - 1, 11);
       const salEnd = fmtIso(y, m, 10);
 
-      // Attendance/Leave Range for 10th Incentive: 1st -> 30/31 of selected month
       const attStart = fmtIso(y, m, 1);
       const attEnd = fmtIso(y, m + 1, 0);
 
       const incPayDate = fmtIso(y, m, 10);
       const mainPayDate = fmtIso(y, m, 25);
 
-      // Credit Card Statement: 6th -> next 6th; Due Date: 26th (+20 grace days from 6th), settled from 25th salary
       const cardStart = fmtIso(y, m - 1, 6);
       const cardEnd = fmtIso(y, m, 6);
       const cardStmtDate = cardEnd;
@@ -1499,7 +1496,11 @@
 
     function computeCycleExtra(ym) {
       const allExtra = state.extraLogs || [];
-      const rows = allExtra.filter(x => x.type === "finance" ? dateToCalendarMonth(x.date, ym) === ym : (x.cycle || dateToSalaryCycle(x.date, ym)) === ym);
+      const rows = allExtra.filter(x =>
+        x.type === "finance"
+          ? dateToCalendarMonth(x.date, ym) === ym
+          : (x.cycle || dateToCalendarMonth(x.date, ym)) === ym
+      );
       const extraIncome = rows.filter(x => x.type === "income").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const extraExpenseOnly = rows.filter(x => x.type === "expense").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cycleFinance = rows.filter(x => x.type === "finance").reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -1536,7 +1537,7 @@
         return;
       }
 
-      state.extraLogs.push({ id: Date.now(), cycle: dateToSalaryCycle(baseDate, ym), date: baseDate, type, desc, amount: Number(amt.toFixed(2)), paid: false });
+      state.extraLogs.push({ id: Date.now(), cycle: dateToCalendarMonth(baseDate, ym), date: baseDate, type, desc, amount: Number(amt.toFixed(2)), paid: false });
       state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
       document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
       saveState(type === "income" ? `Added extra income "${desc}"` : `Added this-month expense "${desc}"`, prev);
@@ -1844,7 +1845,6 @@
             return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isOverdue ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-due-soon">UPCOMING</span>`}</td><td class="right neg">-${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button></td></tr>`;
           }).join("");
 
-      // Balance calculation: Net Salary + Extra Income - This-Month Extra Exp - Cycle Finance - Unsettled Card Due (settled from 25th salary)
       const cardSettlementDue = stmtUnsettled;
       const finalBal = sal.netSalary + extra.extraIncome - extra.extraOutflow - cardSettlementDue;
 
@@ -1859,7 +1859,7 @@
         <tr><td>Salary Cycle (10th Inc • 25th OT ${info.salStart}→${info.salEnd})</td><td class="right">${ym}</td></tr>
         <tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr>
         <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
-        <tr><td>Additional Income</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
+        <tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
         <tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
         <tr><td>Finance Installments (${ym} — From 1st)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
         <tr><td>Card Statement Due (${info.cardDueDate} • From 25th Sal)</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardSettlementDue)}</td></tr>
@@ -1900,7 +1900,7 @@
       const prev = cloneObj(state);
       state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
-      state.extraLogs = (state.extraLogs || []).filter(x => x.type === "finance" ? dateToCalendarMonth(x.date, ym) !== ym : (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
+      state.extraLogs = (state.extraLogs || []).filter(x => dateToCalendarMonth(x.date, ym) !== ym);
       saveState(`Cleared data for cycle ${ym}`, prev);
     }
 
