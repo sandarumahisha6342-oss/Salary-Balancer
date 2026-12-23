@@ -420,6 +420,7 @@
     html[data-mode="dark"] .badge-exp { color: #fca5a5; }
     .badge-fin { background: rgba(245,158,11,0.2); color: var(--amber); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
     html[data-mode="dark"] .badge-fin { color: #fcd34d; }
+    .badge-koko { background: rgba(56,189,248,0.2); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); padding: 2px 6px; border-radius: 6px; font-size: 0.69rem; font-weight: 700; }
 
     .inst-box {
       display: none; background: var(--accent-soft); border: 1px solid var(--border);
@@ -725,15 +726,15 @@
       </div>
 
       <div class="card">
-        <h3>Add Credit Card Expense / Installment Plan (<span id="lblCardRange"></span>)</h3>
+        <h3>Add Credit Card Expense / Installment / Koko (<span id="lblCardRange"></span>)</h3>
         <div class="form-row-2">
           <label class="field">Transaction / Due Date
             <input type="date" id="cDate" />
           </label>
           <label class="field">Category
             <select id="cCat" onchange="toggleInstallmentBox()">
-              <option value="Installment">Installment (1st Month Already Paid)</option>
-              <option value="Koko">Koko</option>
+              <option value="Installment">Installment Plan (Auto-Split)</option>
+              <option value="Koko">Koko (3 Installments • 1st Paid)</option>
               <option value="Fuel">Fuel</option>
               <option value="Food & Groceries">Food & Groceries</option>
               <option value="Bills & Reload">Bills & Reload</option>
@@ -747,8 +748,8 @@
             <label class="field">Total Months (Tenure)
               <input type="number" min="1" max="60" id="cMonths" value="3" oninput="updateInstPreview()" />
             </label>
-            <label class="field">Already Paid Months (1st Mo Default)
-              <input type="number" min="0" max="59" id="cPaidMonths" value="1" oninput="updateInstPreview()" />
+            <label class="field">Already Paid Months
+              <input type="number" min="0" max="59" id="cPaidMonths" value="0" oninput="updateInstPreview()" />
             </label>
             <label class="field">Amount Mode
               <select id="cAmtMode" onchange="updateInstPreview()">
@@ -757,17 +758,34 @@
               </select>
             </label>
           </div>
-          <label class="field" style="margin-bottom:0;">Plan Summary (1st month already paid • Remaining months go to next cycles)
+          <label class="field" style="margin-bottom:0;">Plan Summary
             <input type="text" id="cInstPreview" readonly />
+          </label>
+        </div>
+
+        <div id="cKokoBox" class="inst-box">
+          <div class="form-row-2" style="margin-bottom:8px;">
+            <label class="field">Amount Mode
+              <select id="cKokoAmtMode" onchange="updateCardKokoPreview()">
+                <option value="installment">Enter Per Installment (Rs.)</option>
+                <option value="total">Enter Total 3-Part Koko (Rs.)</option>
+              </select>
+            </label>
+            <label class="field">Statement Cycle Rule
+              <input type="text" value="3 Parts • 1/3 Paid • 2/3 & 3/3 Next 6th Cycles" readonly />
+            </label>
+          </div>
+          <label class="field" style="margin-bottom:0;">Koko Card Summary
+            <input type="text" id="cKokoPreview" readonly />
           </label>
         </div>
 
         <div class="form-row-2">
           <label class="field">Item / Plan Name
-            <input type="text" id="cDesc" placeholder="e.g. Appliance, Course, Gadget" />
+            <input type="text" id="cDesc" placeholder="e.g. Appliance, Course, Gadget, Koko item" />
           </label>
           <label class="field" id="lblAmtInput">Monthly Installment (Rs.)
-            <input type="number" step="0.01" id="cAmt" placeholder="0.00" oninput="updateInstPreview()" />
+            <input type="number" step="0.01" id="cAmt" placeholder="0.00" oninput="updateInstPreview(); updateCardKokoPreview();" />
           </label>
         </div>
         <div style="margin-top:10px;">
@@ -879,7 +897,7 @@
 
       <div class="card">
         <div class="card-head-row">
-          <h3>All Unpaid Finance Installments (Upcoming & Overdue)</h3>
+          <h3>All Unpaid Finance & Koko Installments (Upcoming & Overdue)</h3>
           <span class="sub-pill" id="lblAllUnpaidFinTotal">Total Unpaid: Rs. 0.00</span>
         </div>
         <div class="table-wrap">
@@ -921,13 +939,13 @@
           <div class="val neg" id="exTotalExp">Rs. 0.00</div>
         </div>
         <div class="stat">
-          <div class="lbl">Remaining Finance (All Cycles)</div>
+          <div class="lbl">Remaining Finance & Koko (All Cycles)</div>
           <div class="val warn" id="exRemFinance">Rs. 0.00</div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Add Additional Income / This-Month Expense / Finance Plan</h3>
+        <h3>Add Additional Income / This-Month Expense / Finance / Koko</h3>
         <div class="form-row-2">
           <label class="field">Date / Due Date
             <input type="date" id="exDate" />
@@ -936,7 +954,8 @@
             <select id="exType" onchange="toggleExtraFinanceBox()">
               <option value="income">Additional Income (+)</option>
               <option value="expense">This Month Expense (- from Salary)</option>
-              <option value="finance">Finance / Installment Plan (1st Mo Paid)</option>
+              <option value="finance">Finance / Installment Plan</option>
+              <option value="koko">Koko (3 Installments • 1st Paid)</option>
             </select>
           </label>
         </div>
@@ -946,8 +965,8 @@
             <label class="field">Total Months (Tenure)
               <input type="number" min="1" max="120" id="exMonths" value="3" oninput="updateExtraFinPreview()" />
             </label>
-            <label class="field">Already Paid Months (1st Mo Default)
-              <input type="number" min="0" max="119" id="exPaidMonths" value="1" oninput="updateExtraFinPreview()" />
+            <label class="field">Already Paid Months
+              <input type="number" min="0" max="119" id="exPaidMonths" value="0" oninput="updateExtraFinPreview()" />
             </label>
             <label class="field">Amount Mode
               <select id="exAmtMode" onchange="updateExtraFinPreview()">
@@ -956,17 +975,34 @@
               </select>
             </label>
           </div>
-          <label class="field" style="margin-bottom:0;">Finance Plan Summary (1st month already paid • Remaining months upcoming)
+          <label class="field" style="margin-bottom:0;">Finance Plan Summary
             <input type="text" id="exFinPreview" readonly />
+          </label>
+        </div>
+
+        <div id="exKokoBox" class="inst-box">
+          <div class="form-row-2" style="margin-bottom:8px;">
+            <label class="field">Amount Mode
+              <select id="exKokoAmtMode" onchange="updateExtraKokoPreview()">
+                <option value="installment">Enter Per Installment (Rs.)</option>
+                <option value="total">Enter Total 3-Part Koko (Rs.)</option>
+              </select>
+            </label>
+            <label class="field">Schedule Rule
+              <input type="text" value="3 Installments • 1st Paid • 2 Remaining" readonly />
+            </label>
+          </div>
+          <label class="field" style="margin-bottom:0;">Koko Summary
+            <input type="text" id="exKokoPreview" readonly />
           </label>
         </div>
 
         <div class="form-row-2">
           <label class="field">Description / Finance Name
-            <input type="text" id="exDesc" placeholder="e.g. Side job, Lease, Loan, Cash expense" />
+            <input type="text" id="exDesc" placeholder="e.g. Side job, Lease, Loan, Koko item" />
           </label>
           <label class="field" id="lblExAmtInput">Amount (Rs.)
-            <input type="number" step="0.01" id="exAmt" placeholder="0.00" oninput="updateExtraFinPreview()" />
+            <input type="number" step="0.01" id="exAmt" placeholder="0.00" oninput="updateExtraFinPreview(); updateExtraKokoPreview();" />
           </label>
         </div>
         <div style="margin-top:10px;">
@@ -975,7 +1011,7 @@
       </div>
 
       <div class="card">
-        <h3>Additional Income, Expenses & Finance List</h3>
+        <h3>Additional Income, Expenses, Finance & Koko List</h3>
         <div class="table-wrap">
           <table style="min-width:600px;">
             <thead>
@@ -1242,16 +1278,24 @@
 
     function toggleInstallmentBox() {
       const cat = document.getElementById("cCat").value;
-      const box = document.getElementById("instBox");
+      const instBox = document.getElementById("instBox");
+      const kokoBox = document.getElementById("cKokoBox");
       const lblAmt = document.getElementById("lblAmtInput");
+
+      instBox.classList.remove("show");
+      kokoBox.classList.remove("show");
+
       if (cat === "Installment") {
-        box.classList.add("show");
+        instBox.classList.add("show");
         lblAmt.firstChild.textContent = document.getElementById("cAmtMode").value === "total" ? "Total Plan Amount (Rs.)" : "Monthly Installment (Rs.)";
+      } else if (cat === "Koko") {
+        kokoBox.classList.add("show");
+        lblAmt.firstChild.textContent = document.getElementById("cKokoAmtMode").value === "total" ? "Total Koko Amount (3 Parts, Rs.)" : "Koko Installment Amount (Rs.)";
       } else {
-        box.classList.remove("show");
         lblAmt.firstChild.textContent = "Amount (Rs.)";
       }
       updateInstPreview();
+      updateCardKokoPreview();
     }
 
     function updateInstPreview() {
@@ -1262,21 +1306,38 @@
       const amt = parseFloat(document.getElementById("cAmt").value) || 0;
       const perMonth = mode === "total" ? (amt / months) : amt;
       document.getElementById("cInstPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) upfront • Rem (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
+        `Mo: Rs. ${fmt(perMonth)} • Paid: ${paid}m • Rem: ${months - paid}m (Rs. ${fmt(perMonth * (months - paid))})`;
+    }
+
+    function updateCardKokoPreview() {
+      if (document.getElementById("cCat").value !== "Koko") return;
+      const mode = document.getElementById("cKokoAmtMode").value;
+      const amt = parseFloat(document.getElementById("cAmt").value) || 0;
+      const perPart = mode === "total" ? (amt / 3) : amt;
+      document.getElementById("cKokoPreview").value =
+        `1/3 (Paid): Rs. ${fmt(perPart)} • 2/3 & 3/3 (Next 6th Cycles): Rs. ${fmt(perPart * 2)} (Total: Rs. ${fmt(perPart * 3)})`;
     }
 
     function toggleExtraFinanceBox() {
       const type = document.getElementById("exType").value;
-      const box = document.getElementById("exFinBox");
+      const finBox = document.getElementById("exFinBox");
+      const kokoBox = document.getElementById("exKokoBox");
       const lblAmt = document.getElementById("lblExAmtInput");
+
+      finBox.classList.remove("show");
+      kokoBox.classList.remove("show");
+
       if (type === "finance") {
-        box.classList.add("show");
+        finBox.classList.add("show");
         lblAmt.firstChild.textContent = document.getElementById("exAmtMode").value === "total" ? "Total Finance Amount (Rs.)" : "Monthly Finance Installment (Rs.)";
+      } else if (type === "koko") {
+        kokoBox.classList.add("show");
+        lblAmt.firstChild.textContent = document.getElementById("exKokoAmtMode").value === "total" ? "Total Koko Amount (3 Parts, Rs.)" : "Koko Installment Amount (Rs.)";
       } else {
-        box.classList.remove("show");
         lblAmt.firstChild.textContent = type === "income" ? "Income Amount (Rs.)" : "This Month Expense (Rs.)";
       }
       updateExtraFinPreview();
+      updateExtraKokoPreview();
     }
 
     function updateExtraFinPreview() {
@@ -1287,7 +1348,16 @@
       const amt = parseFloat(document.getElementById("exAmt").value) || 0;
       const perMonth = mode === "total" ? (amt / months) : amt;
       document.getElementById("exFinPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) upfront • Rem (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
+        `Mo: Rs. ${fmt(perMonth)} • Paid: ${paid}m • Rem: ${months - paid}m (Rs. ${fmt(perMonth * (months - paid))})`;
+    }
+
+    function updateExtraKokoPreview() {
+      if (document.getElementById("exType").value !== "koko") return;
+      const mode = document.getElementById("exKokoAmtMode").value;
+      const amt = parseFloat(document.getElementById("exAmt").value) || 0;
+      const perPart = mode === "total" ? (amt / 3) : amt;
+      document.getElementById("exKokoPreview").value =
+        `Part 1 (Paid): Rs. ${fmt(perPart)} • Part 2 & 3 (Rem): Rs. ${fmt(perPart * 2)} (Total: Rs. ${fmt(perPart * 3)})`;
     }
 
     function onDateChange() {
@@ -1658,17 +1728,18 @@
     function computeCycleExtra(ym) {
       const allExtra = state.extraLogs || [];
       const rows = allExtra.filter(x =>
-        x.type === "finance"
+        (x.type === "finance" || x.type === "koko")
           ? dateToCalendarMonth(x.date, ym) === ym
           : (x.cycle || dateToCalendarMonth(x.date, ym)) === ym
       );
       const extraIncome = rows.filter(x => x.type === "income").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const extraExpenseOnly = rows.filter(x => x.type === "expense").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cycleFinance = rows.filter(x => x.type === "finance").reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const extraOutflow = extraExpenseOnly + cycleFinance;
-      const allUnpaidFinance = allExtra.filter(x => x.type === "finance" && !x.paid).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const cycleKoko = rows.filter(x => x.type === "koko").reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const extraOutflow = extraExpenseOnly + cycleFinance + cycleKoko;
+      const allUnpaidFinance = allExtra.filter(x => (x.type === "finance" || x.type === "koko") && !x.paid).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
       const remainingFinanceAll = allUnpaidFinance.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      return { rows, extraIncome, extraExpenseOnly, cycleFinance, extraOutflow, remainingFinanceAll, allUnpaidFinance };
+      return { rows, extraIncome, extraExpenseOnly, cycleFinance, cycleKoko, extraOutflow, remainingFinanceAll, allUnpaidFinance };
     }
 
     function addExtraRow() {
@@ -1676,10 +1747,33 @@
       const ym = document.getElementById("periodSelect").value;
       const baseDate = document.getElementById("exDate").value || getTodayIso();
       const type = document.getElementById("exType").value;
-      const desc = (document.getElementById("exDesc").value || (type === "income" ? "Additional Income" : (type === "finance" ? "Finance Plan" : "This Month Expense"))).trim();
+      const desc = (document.getElementById("exDesc").value || (type === "income" ? "Additional Income" : (type === "koko" ? "Koko Order" : (type === "finance" ? "Finance Plan" : "This Month Expense")))).trim();
       const amt = parseFloat(document.getElementById("exAmt").value) || 0;
       if (amt <= 0) return showStatus("Please enter an amount greater than 0");
       if (!Array.isArray(state.extraLogs)) state.extraLogs = [];
+
+      if (type === "koko") {
+        const mode = document.getElementById("exKokoAmtMode").value;
+        const perPart = Number(((mode === "total" ? (amt / 3) : amt)).toFixed(2));
+        const [by, bm, bd] = baseDate.split("-").map(Number);
+        for (let i = 0; i < 3; i++) {
+          const instDate = fmtIso(by, bm + i, bd);
+          state.extraLogs.push({
+            id: Date.now() + i,
+            cycle: dateToCalendarMonth(instDate, ym),
+            date: instDate,
+            type: "koko",
+            desc: `${desc} (Koko ${i + 1}/3)`,
+            amount: perPart,
+            paid: i === 0
+          });
+        }
+        state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
+        document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
+        updateExtraKokoPreview();
+        saveState(`Added Koko "${desc}" (1/3 Paid, 2/3 & 3/3 Unpaid)`, prev);
+        return;
+      }
 
       if (type === "finance") {
         const months = Math.max(1, parseInt(document.getElementById("exMonths").value, 10) || 1);
@@ -1688,13 +1782,13 @@
         const perMonth = Number(((mode === "total" ? (amt / months) : amt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
         for (let i = 0; i < months; i++) {
-          const instDate = fmtIso(by, bm + (i - paidMonths), bd);
+          const instDate = fmtIso(by, bm + i, bd);
           state.extraLogs.push({ id: Date.now() + i, cycle: dateToCalendarMonth(instDate, ym), date: instDate, type: "finance", desc: `${desc} (${i + 1}/${months})`, amount: perMonth, paid: i < paidMonths });
         }
         state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
         document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
         updateExtraFinPreview();
-        saveState(`Added ${months}-month finance "${desc}" (${paidMonths} paid upfront)`, prev);
+        saveState(`Added ${months}-month finance "${desc}"`, prev);
         return;
       }
 
@@ -1728,6 +1822,29 @@
       const rawAmt = parseFloat(document.getElementById("cAmt").value) || 0;
       if (rawAmt <= 0) return showStatus("Please enter an amount greater than 0");
 
+      if (category === "Koko") {
+        const mode = document.getElementById("cKokoAmtMode").value;
+        const perPart = Number(((mode === "total" ? (rawAmt / 3) : rawAmt)).toFixed(2));
+        const [by, bm, bd] = baseDate.split("-").map(Number);
+        for (let i = 0; i < 3; i++) {
+          const instDate = fmtIso(by, bm + i, bd);
+          const cycle = dateToCardCycle(instDate, ym);
+          state.cardLogs.push({
+            id: Date.now() + i,
+            cycle,
+            date: instDate,
+            desc: `${rawDesc} (Koko ${i + 1}/3)`,
+            category: "Koko",
+            amount: perPart,
+            settled: i === 0
+          });
+        }
+        document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
+        updateCardKokoPreview();
+        saveState(`Added Koko card plan "${rawDesc}" (1/3 Paid, 2/3 & 3/3 split by 6th cycle)`, prev);
+        return;
+      }
+
       if (category === "Installment") {
         const months = Math.max(1, parseInt(document.getElementById("cMonths").value, 10) || 1);
         const paidMonths = Math.max(0, Math.min(months, parseInt(document.getElementById("cPaidMonths").value, 10) || 0));
@@ -1735,12 +1852,12 @@
         const perMonth = Number(((mode === "total" ? (rawAmt / months) : rawAmt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
         for (let i = 0; i < months; i++) {
-          const instDate = fmtIso(by, bm + (i - paidMonths), bd);
+          const instDate = fmtIso(by, bm + i, bd);
           state.cardLogs.push({ id: Date.now() + i, cycle: dateToCardCycle(instDate, ym), date: instDate, desc: `${rawDesc} (${i + 1}/${months})`, category: "Installment", amount: perMonth, settled: i < paidMonths });
         }
         document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
         updateInstPreview();
-        saveState(`Added ${months}-month card plan "${rawDesc}" (${paidMonths} paid upfront)`, prev);
+        saveState(`Added ${months}-month card plan "${rawDesc}"`, prev);
         return;
       }
 
@@ -1750,20 +1867,20 @@
     }
 
     function getInstallmentPlanBase(desc) {
-      const m = String(desc || "").match(/^(.*?)\s*\(\d+\/\d+\)\s*$/);
+      const m = String(desc || "").match(/^(.*?)\s*\((?:Koko\s*)?\d+\/\d+\)\s*$/);
       return m ? m[1].trim() : null;
     }
 
     function deleteCardRow(id) {
       const target = state.cardLogs.find(x => x.id === id);
       if (!target) return;
-      const planBase = target.category === "Installment" ? getInstallmentPlanBase(target.desc) : null;
+      const planBase = (target.category === "Installment" || target.category === "Koko") ? getInstallmentPlanBase(target.desc) : null;
       if (planBase) {
-        const planItems = state.cardLogs.filter(x => x.category === "Installment" && getInstallmentPlanBase(x.desc) === planBase);
+        const planItems = state.cardLogs.filter(x => (x.category === "Installment" || x.category === "Koko") && getInstallmentPlanBase(x.desc) === planBase);
         if (planItems.length > 1) {
-          if (!window.confirm(`Delete ENTIRE installment plan "${planBase}" (${planItems.length} items)?`)) return;
+          if (!window.confirm(`Delete ENTIRE plan "${planBase}" (${planItems.length} items)?`)) return;
           const prev = cloneObj(state);
-          state.cardLogs = state.cardLogs.filter(x => !(x.category === "Installment" && getInstallmentPlanBase(x.desc) === planBase));
+          state.cardLogs = state.cardLogs.filter(x => !((x.category === "Installment" || x.category === "Koko") && getInstallmentPlanBase(x.desc) === planBase));
           saveState(`Deleted plan "${planBase}"`, prev);
           return;
         }
@@ -1876,7 +1993,7 @@
       if (cfgPaySrcEl) cfgPaySrcEl.value = paySource;
       if (sumPaySrcEl) sumPaySrcEl.value = paySource;
 
-      syncAttButtons(); previewRates(); updateInstPreview(); updateExtraFinPreview();
+      syncAttButtons(); previewRates(); updateInstPreview(); updateCardKokoPreview(); updateExtraFinPreview(); updateExtraKokoPreview();
 
       const sal = computeCycleSalary(ym);
       const lvStats = computeLeaveEntitlementStats();
@@ -1973,7 +2090,11 @@
       cBody.innerHTML = cardCycle.rows.length === 0
         ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No card items in ${info.cardStart} → ${info.cardEnd}.</td></tr>`
         : cardCycle.rows.map(item => {
-            const catBadge = item.category === "Installment" ? `<span class="badge-inst">Installment</span>` : item.category;
+            const catBadge = item.category === "Installment"
+              ? `<span class="badge-inst">Installment</span>`
+              : (item.category === "Koko"
+                ? `<span class="badge-koko">Koko ${item.settled ? "• 1/3 Paid" : "• Due"}</span>`
+                : item.category);
             return `<tr><td>${item.date}</td><td>${item.desc}</td><td>${catBadge}</td><td class="right">${fmt(item.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button></td></tr>`;
           }).join("");
 
@@ -1983,12 +2104,15 @@
       document.getElementById("exRemFinance").textContent = `Rs. ${fmt(extra.remainingFinanceAll)}`;
 
       document.getElementById("exBody").innerHTML = extra.rows.length === 0
-        ? `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No additional income, expenses, or finance items in ${ym}.</td></tr>`
+        ? `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No additional income, expenses, finance, or Koko items in ${ym}.</td></tr>`
         : extra.rows.map(entry => {
-            const isInc = entry.type === "income", isFin = entry.type === "finance";
-            const isOverdue = isFin && !entry.paid && entry.date < todayIso;
-            const typeBadge = isInc ? `<span class="badge-inc">Income</span>` : (isFin ? `<span class="badge-fin">Finance Plan</span>` : `<span class="badge-exp">This Month Exp</span>`);
-            const statusCell = isFin
+            const isInc = entry.type === "income", isFin = entry.type === "finance", isKoko = entry.type === "koko";
+            const isInst = isFin || isKoko;
+            const isOverdue = isInst && !entry.paid && entry.date < todayIso;
+            const typeBadge = isInc
+              ? `<span class="badge-inc">Income</span>`
+              : (isKoko ? `<span class="badge-koko">Koko</span>` : (isFin ? `<span class="badge-fin">Finance Plan</span>` : `<span class="badge-exp">This Month Exp</span>`));
+            const statusCell = isInst
               ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>${isOverdue ? ` <span class="badge-overdue">OVERDUE</span>` : ""}`
               : `<span class="badge-settled">Applied</span>`;
             return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${typeBadge}</td><td>${statusCell}</td><td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td></tr>`;
@@ -1996,7 +2120,7 @@
 
       document.getElementById("lblAllUnpaidFinTotal").textContent = `Total Unpaid: Rs. ${fmt(extra.remainingFinanceAll)} (${extra.allUnpaidFinance.length} items)`;
       document.getElementById("sumUnpaidFinBody").innerHTML = extra.allUnpaidFinance.length === 0
-        ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No unpaid finance installments!</td></tr>`
+        ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No unpaid finance or Koko installments!</td></tr>`
         : extra.allUnpaidFinance.map(entry => {
             const isOverdue = entry.date < todayIso;
             return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isOverdue ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-due-soon">UPCOMING</span>`}</td><td class="right neg">-${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button></td></tr>`;
@@ -2022,7 +2146,8 @@
         <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
         <tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
         <tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
-        <tr><td>Finance Installments (${ym} — From 1st)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
+        <tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
+        <tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr>
         <tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr>
         <tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr>
         <tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr>
