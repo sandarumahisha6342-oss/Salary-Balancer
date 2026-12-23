@@ -300,9 +300,9 @@
       margin-bottom: 12px;
     }
     .stmt-pay-bar {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: end;
       background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; margin-bottom: 12px;
+      padding: 12px; margin-bottom: 10px;
     }
     label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); font-weight: 600; min-width: 0; }
 
@@ -382,7 +382,6 @@
     tr.half-row { background: rgba(245, 158, 11, 0.1); }
     tr.leave-row { background: rgba(239, 68, 68, 0.1); }
     tr.overdue-row { background: rgba(239, 68, 68, 0.18) !important; }
-    tr.settled-row { opacity: 0.65; }
     tfoot td { font-weight: 700; background: var(--table-head); border-top: 2px solid var(--border); }
     .right { text-align: right; }
 
@@ -428,11 +427,17 @@
     }
     .inst-box.show { display: block; }
 
-    @media (max-width: 640px) {
-      .stmt-pay-bar { grid-template-columns: 1fr; }
+    .pay-history-wrap {
+      margin-top: 10px; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; background: var(--surface);
+    }
+    .pay-history-title { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+
+    @media (max-width: 780px) {
+      .stmt-pay-bar { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 480px) {
-      .form-row-2, .form-row-3, .att-btn-bar { grid-template-columns: 1fr; }
+      .form-row-2, .form-row-3, .att-btn-bar, .stmt-pay-bar { grid-template-columns: 1fr; }
       .kv-table { font-size: 0.75rem; }
       .kv-table td:first-child { width: 56%; }
       .kv-table td.right { width: 44%; font-size: 0.73rem; }
@@ -771,28 +776,58 @@
 
       <div class="card">
         <div class="card-head-row">
-          <h3>Credit Card Statement Expenses (<span id="lblCardListRange"></span>)</h3>
+          <h3>Credit Card Statement Payments (<span id="lblCardListRange"></span>)</h3>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn-settle-all" id="btnSettleAllCycle" onclick="payFullStatement()">Pay Full Statement</button>
-            <button type="button" class="btn-sub" id="btnResetStmtPay" onclick="resetStatementPayment()">Reset Paid</button>
+            <button type="button" class="btn-settle-all" id="btnSettleAllCycle" onclick="payFullStatement()">Pay Full Remaining</button>
+            <button type="button" class="btn-sub" id="btnResetStmtPay" onclick="resetStatementPayments()">Reset All Paid</button>
           </div>
         </div>
 
         <div class="stmt-pay-bar">
-          <label class="field">Statement Total (Auto — Read Only)
+          <label class="field">Statement Total (Auto)
             <input type="text" id="stmtTotalReadonly" readonly />
           </label>
-          <label class="field">Bill Paid Towards Statement (Rs.)
-            <input type="number" step="0.01" min="0" id="stmtPaidInput" placeholder="e.g. 15000" oninput="updateStmtPayPreview()" />
+          <label class="field">Total Paid So Far
+            <input type="text" id="stmtPaidReadonly" readonly />
           </label>
-          <label class="field">Remaining Statement Due (Auto)
+          <label class="field">Remaining Due (Auto)
             <input type="text" id="stmtRemReadonly" readonly />
           </label>
-        </div>
-        <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
-          <button type="button" class="btn-limit" onclick="saveStatementPayment()">Save Bill Payment</button>
+          <label class="field">Add Next Payment (Rs.)
+            <input type="number" step="0.01" min="0" id="stmtAddPayInput" placeholder="e.g. 5000" />
+          </label>
         </div>
 
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+          <label class="field" style="flex:1; min-width:220px;">Card Payment Source (Final Balance Impact)
+            <select id="cfgCardPaySource" onchange="changeCardPaySource()">
+              <option value="salary">From Salary (Already deducted — don't add paid back)</option>
+              <option value="outside">From Outside / Extra Cash (Reduce remaining due in balance)</option>
+            </select>
+          </label>
+          <button type="button" class="btn-limit" onclick="addPartialCardPayment()">+ Add Payment</button>
+        </div>
+
+        <div class="pay-history-wrap">
+          <div class="pay-history-title">Payment Installments / History (Added payments clear the box; remove any entry if needed)</div>
+          <div class="table-wrap">
+            <table style="min-width:460px;">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Note</th>
+                  <th class="right">Paid (Rs.)</th>
+                  <th class="right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="cardPayHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Credit Card Statement Expenses (<span id="lblCardExpRange"></span>)</h3>
         <div class="table-wrap">
           <table style="min-width:600px;">
             <thead>
@@ -826,12 +861,18 @@
         <div class="stat">
           <div class="lbl">Final Remaining Balance</div>
           <div class="val" id="sumFinalBal">Rs. 0.00</div>
-          <div class="sub-val">After Card Due, Extra Exp & Finance</div>
+          <div class="sub-val" id="sumFinalBalSub">Card deducted from salary</div>
         </div>
       </div>
 
       <div class="card">
-        <h3>Cycle, Leave, Card Settlement & Extra Breakdown</h3>
+        <div class="card-head-row">
+          <h3>Cycle, Leave, Card Settlement & Extra Breakdown</h3>
+          <select id="sumCardPaySource" style="width:auto; height:34px; font-size:0.76rem;" onchange="changeCardPaySource()">
+            <option value="salary">Pay Source: From Salary</option>
+            <option value="outside">Pay Source: Outside / Extra Cash</option>
+          </select>
+        </div>
         <table class="kv-table" id="linkedBreakdownTable"></table>
       </div>
 
@@ -1014,8 +1055,9 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_live_v1";
+    const STORAGE_KEY = "salary_card_inst_limit_live_v2";
     const LEGACY_KEYS = [
+      "salary_card_inst_limit_live_v1",
       "salary_card_inst_limit_v9",
       "salary_card_inst_limit_v8",
       "salary_card_inst_limit_v7",
@@ -1127,7 +1169,7 @@
       if (undoStack.length === 0) return showStatus("Nothing to undo (max 5 steps)");
       redoStack.push(cloneObj(state));
       if (redoStack.length > MAX_UNDO_STEPS) redoStack.shift();
-      state = undoStack.pop();
+      state = redoStack.pop();
       persistStateOnly(); applyAppearance(); renderAll(); updateUndoRedoButtons();
       showStatus(`Undid step (${undoStack.length} undo left)`);
     }
@@ -1167,6 +1209,21 @@
       const prev = cloneObj(state);
       state.settings.themePreset = preset;
       saveState(`Applied ${preset} theme`, prev);
+    }
+
+    function changeCardPaySource() {
+      const el = document.activeElement;
+      const val = (el && (el.id === "cfgCardPaySource" || el.id === "sumCardPaySource"))
+        ? el.value
+        : (document.getElementById("cfgCardPaySource")?.value || "salary");
+      const prev = cloneObj(state);
+      state.settings.cardPaySource = val === "outside" ? "outside" : "salary";
+      saveState(
+        state.settings.cardPaySource === "salary"
+          ? "Card payment source: From Salary (paid bill won't add back to balance)"
+          : "Card payment source: Outside / Extra Cash (remaining due reduces balance)",
+        prev
+      );
     }
 
     function syncAttButtons() {
@@ -1254,11 +1311,25 @@
         cardLimit: 0, basic: 30000, allow: 12000, incentive: 10000, meal: 400,
         stamp: 25, late: 700, joinDate: "", accrualMode: "fixed_full",
         annualLeave: 14, priorTakenLeave: 0, leaveIncCut: 1500, noPayThreshold: 1.5,
+        cardPaySource: "salary",
         colorMode: "dark", themePreset: "ocean"
       },
       cardPayments: {},
+      cardPaymentLogs: [],
       otLogs: [], cardLogs: [], extraLogs: []
     };
+
+    function normalizePaymentLogs(parsed) {
+      const logs = Array.isArray(parsed.cardPaymentLogs) ? parsed.cardPaymentLogs.slice() : [];
+      const legacyMap = (parsed.cardPayments && typeof parsed.cardPayments === "object") ? parsed.cardPayments : {};
+      Object.entries(legacyMap).forEach(([ym, amt]) => {
+        const val = Number(amt) || 0;
+        if (val > 0 && !logs.some(l => l.cycle === ym && l.legacyMigrated)) {
+          logs.push({ id: `legacy_${ym}`, cycle: ym, date: `${ym}-26`, note: "Migrated prior paid total", amount: val, legacyMigrated: true });
+        }
+      });
+      return logs;
+    }
 
     function loadState() {
       try {
@@ -1270,6 +1341,7 @@
               return {
                 settings: { ...defaultState.settings, ...(p.settings || {}) },
                 cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
+                cardPaymentLogs: normalizePaymentLogs(p),
                 otLogs: Array.isArray(p.otLogs) ? p.otLogs : [],
                 cardLogs: Array.isArray(p.cardLogs) ? p.cardLogs : [],
                 extraLogs: Array.isArray(p.extraLogs) ? p.extraLogs : []
@@ -1301,55 +1373,79 @@
       saveState(`Credit Card Limit updated to Rs. ${fmt(state.settings.cardLimit)}`, prev);
     }
 
+    function getCyclePaymentLogs(ym) {
+      return (state.cardPaymentLogs || [])
+        .filter(p => p.cycle === ym)
+        .slice()
+        .sort((a, b) => (a.date || "").localeCompare(b.date || "") || String(a.id).localeCompare(String(b.id)));
+    }
+
     function getCycleCardTotals(ym) {
       const rows = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) === ym);
       const statementTotal = rows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const paid = Math.max(0, Number((state.cardPayments && state.cardPayments[ym]) || 0));
+      const payLogs = getCyclePaymentLogs(ym);
+      const paid = payLogs.reduce((s, p) => s + Math.max(0, Number(p.amount) || 0), 0);
       const remainingDue = Math.max(0, statementTotal - paid);
-      return { rows, statementTotal, paid, remainingDue };
+      return { rows, payLogs, statementTotal, paid, remainingDue };
     }
 
-    function updateStmtPayPreview() {
+    function addPartialCardPayment() {
       const ym = document.getElementById("periodSelect").value;
-      const { statementTotal } = getCycleCardTotals(ym);
-      const paid = Math.max(0, parseFloat(document.getElementById("stmtPaidInput").value) || 0);
-      const rem = Math.max(0, statementTotal - paid);
-      document.getElementById("stmtTotalReadonly").value = `Rs. ${fmt(statementTotal)}`;
-      document.getElementById("stmtRemReadonly").value = `Rs. ${fmt(rem)}`;
-    }
+      const inputEl = document.getElementById("stmtAddPayInput");
+      const rawAmt = parseFloat(inputEl.value) || 0;
+      if (rawAmt <= 0) return showStatus("Enter a payment amount greater than 0");
 
-    function saveStatementPayment() {
-      const ym = document.getElementById("periodSelect").value;
-      const { statementTotal } = getCycleCardTotals(ym);
-      let paid = Math.max(0, parseFloat(document.getElementById("stmtPaidInput").value) || 0);
-      if (paid > statementTotal) {
-        paid = statementTotal;
-        showStatus(`Capped payment to Statement Total (Rs. ${fmt(statementTotal)})`);
-      }
+      const { statementTotal, paid } = getCycleCardTotals(ym);
+      const remaining = Math.max(0, statementTotal - paid);
+      if (remaining <= 0) return showStatus("Statement is already paid in full");
+
+      const appliedAmt = Math.min(rawAmt, remaining);
       const prev = cloneObj(state);
-      if (!state.cardPayments) state.cardPayments = {};
-      state.cardPayments[ym] = Number(paid.toFixed(2));
-      saveState(`Saved Rs. ${fmt(paid)} bill payment for ${ym}`, prev);
+      if (!Array.isArray(state.cardPaymentLogs)) state.cardPaymentLogs = [];
+      state.cardPaymentLogs.push({
+        id: Date.now(),
+        cycle: ym,
+        date: getTodayIso(),
+        note: rawAmt > remaining ? `Capped from Rs. ${fmt(rawAmt)}` : "Partial / installment payment",
+        amount: Number(appliedAmt.toFixed(2))
+      });
+      inputEl.value = "";
+      saveState(`Added Rs. ${fmt(appliedAmt)} payment for ${ym}`, prev);
+    }
+
+    function deleteCardPaymentLog(id) {
+      const prev = cloneObj(state);
+      const target = (state.cardPaymentLogs || []).find(p => String(p.id) === String(id));
+      if (!target) return;
+      state.cardPaymentLogs = (state.cardPaymentLogs || []).filter(p => String(p.id) !== String(id));
+      saveState(`Removed Rs. ${fmt(target.amount)} payment (Undo available)`, prev);
     }
 
     function payFullStatement() {
       const ym = document.getElementById("periodSelect").value;
-      const { statementTotal, paid } = getCycleCardTotals(ym);
-      if (statementTotal <= 0) return showStatus("No statement total to pay");
-      if (paid >= statementTotal) return showStatus("Statement already paid in full");
+      const { remainingDue } = getCycleCardTotals(ym);
+      if (remainingDue <= 0) return showStatus("Statement already paid in full");
       const prev = cloneObj(state);
-      if (!state.cardPayments) state.cardPayments = {};
-      state.cardPayments[ym] = Number(statementTotal.toFixed(2));
-      saveState(`Settled full statement (Rs. ${fmt(statementTotal)}) for ${ym}`, prev);
+      if (!Array.isArray(state.cardPaymentLogs)) state.cardPaymentLogs = [];
+      state.cardPaymentLogs.push({
+        id: Date.now(),
+        cycle: ym,
+        date: getTodayIso(),
+        note: "Full remaining settlement",
+        amount: Number(remainingDue.toFixed(2))
+      });
+      document.getElementById("stmtAddPayInput").value = "";
+      saveState(`Settled remaining Rs. ${fmt(remainingDue)} for ${ym}`, prev);
     }
 
-    function resetStatementPayment() {
+    function resetStatementPayments() {
       const ym = document.getElementById("periodSelect").value;
-      const paid = Number((state.cardPayments && state.cardPayments[ym]) || 0);
-      if (paid <= 0) return showStatus("No bill payment to reset for this cycle");
+      const { paid } = getCycleCardTotals(ym);
+      if (paid <= 0) return showStatus("No bill payments to reset for this cycle");
       const prev = cloneObj(state);
+      state.cardPaymentLogs = (state.cardPaymentLogs || []).filter(p => p.cycle !== ym);
       if (state.cardPayments) delete state.cardPayments[ym];
-      saveState(`Reset bill payment for ${ym} (Undo available)`, prev);
+      saveState(`Reset all bill payments for ${ym} (Undo available)`, prev);
     }
 
     function jumpToTodayCycle() {
@@ -1544,7 +1640,7 @@
     function computeCardLimitStats() {
       const totalLimit = Number(state.settings.cardLimit) || 0;
       const allCardTotal = state.cardLogs.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const allPaidTotal = Object.values(state.cardPayments || {}).reduce((s, v) => s + Math.max(0, Number(v) || 0), 0);
+      const allPaidTotal = (state.cardPaymentLogs || []).reduce((s, p) => s + Math.max(0, Number(p.amount) || 0), 0);
       const netHold = Math.max(0, allCardTotal - allPaidTotal);
       const rawAvailable = totalLimit - netHold;
       return {
@@ -1751,6 +1847,7 @@
       document.getElementById("lblPayoutDates").textContent = `10th Inc • 25th Main+OT (11→10)`;
       document.getElementById("lblCardRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
       document.getElementById("lblCardListRange").textContent = `Stmt ${info.cardStmtDate} • Due ${info.cardDueDate}`;
+      document.getElementById("lblCardExpRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
       const isCardDueOverdue = todayIso > info.cardDueDate;
       document.getElementById("lblCardDueInfo").textContent = isCardDueOverdue
         ? `OVERDUE: Due ${info.cardDueDate} (25th Sal)`
@@ -1770,6 +1867,13 @@
       document.getElementById("cfgLeaveIncCut").value = state.settings.leaveIncCut;
       document.getElementById("cfgNoPayThreshold").value = state.settings.noPayThreshold;
       document.getElementById("cardLimitInput").value = state.settings.cardLimit || "";
+
+      const paySource = state.settings.cardPaySource === "outside" ? "outside" : "salary";
+      const cfgPaySrcEl = document.getElementById("cfgCardPaySource");
+      const sumPaySrcEl = document.getElementById("sumCardPaySource");
+      if (cfgPaySrcEl) cfgPaySrcEl.value = paySource;
+      if (sumPaySrcEl) sumPaySrcEl.value = paySource;
+
       syncAttButtons(); previewRates(); updateInstPreview(); updateExtraFinPreview();
 
       const sal = computeCycleSalary(ym);
@@ -1832,16 +1936,25 @@
       const cardCycle = getCycleCardTotals(ym);
 
       document.getElementById("stmtTotalReadonly").value = `Rs. ${fmt(cardCycle.statementTotal)}`;
-      const stmtPaidEl = document.getElementById("stmtPaidInput");
-      if (document.activeElement !== stmtPaidEl) {
-        stmtPaidEl.value = cardCycle.paid ? cardCycle.paid : "";
-      }
+      document.getElementById("stmtPaidReadonly").value = `Rs. ${fmt(cardCycle.paid)}`;
       document.getElementById("stmtRemReadonly").value = `Rs. ${fmt(cardCycle.remainingDue)}`;
+
+      const payHistBody = document.getElementById("cardPayHistoryBody");
+      payHistBody.innerHTML = cardCycle.payLogs.length === 0
+        ? `<tr><td colspan="4" style="color:var(--muted); text-align:center; padding:10px;">No payments recorded for ${ym} yet.</td></tr>`
+        : cardCycle.payLogs.map(p => `
+            <tr>
+              <td>${p.date || "-"}</td>
+              <td>${p.note || "Payment"}</td>
+              <td class="right pos">Rs. ${fmt(p.amount)}</td>
+              <td class="right"><button type="button" class="btn-del" onclick="deleteCardPaymentLog('${p.id}')">Remove</button></td>
+            </tr>
+          `).join("");
 
       const payFullBtn = document.getElementById("btnSettleAllCycle");
       if (payFullBtn) {
         payFullBtn.disabled = cardCycle.remainingDue <= 0;
-        payFullBtn.textContent = cardCycle.remainingDue > 0 ? `Pay Full (Rs. ${fmt(cardCycle.remainingDue)})` : `Statement Paid`;
+        payFullBtn.textContent = cardCycle.remainingDue > 0 ? `Pay Full Remaining (Rs. ${fmt(cardCycle.remainingDue)})` : `Statement Paid`;
       }
       const resetPayBtn = document.getElementById("btnResetStmtPay");
       if (resetPayBtn) resetPayBtn.disabled = cardCycle.paid <= 0;
@@ -1888,7 +2001,8 @@
           }).join("");
 
       const cardSettlementDue = cardCycle.remainingDue;
-      const finalBal = sal.netSalary + extra.extraIncome - extra.extraOutflow - cardSettlementDue;
+      const cardDeductionForBalance = paySource === "outside" ? cardCycle.remainingDue : cardCycle.statementTotal;
+      const finalBal = sal.netSalary + extra.extraIncome - extra.extraOutflow - cardDeductionForBalance;
 
       document.getElementById("sumAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
       document.getElementById("sumAvailLimit").className = `val ${cardStats.exceededAmount > 0 ? "neg" : "pos"}`;
@@ -1896,6 +2010,9 @@
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(sal.netSalary)}`;
       document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
       document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
+      document.getElementById("sumFinalBalSub").textContent = paySource === "outside"
+        ? "Outside cash paid • Rem due deducted"
+        : "From salary • Paid bill won't add back";
 
       document.getElementById("linkedBreakdownTable").innerHTML = `
         <tr><td>Salary Cycle (10th Inc • 25th OT ${info.salStart}→${info.salEnd})</td><td class="right">${ym}</td></tr>
@@ -1905,7 +2022,9 @@
         <tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
         <tr><td>Finance Installments (${ym} — From 1st)</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
         <tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr>
-        <tr><td>Card Remaining Due (${info.cardDueDate} • From 25th Sal)</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardSettlementDue)}</td></tr>
+        <tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr>
+        <tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr>
+        <tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr>
         <tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr>
         <tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
         <tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
@@ -1932,6 +2051,7 @@
           state = {
             settings: { ...defaultState.settings, ...(p.settings || {}) },
             cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
+            cardPaymentLogs: normalizePaymentLogs(p),
             otLogs: p.otLogs || [],
             cardLogs: p.cardLogs || [],
             extraLogs: p.extraLogs || []
@@ -1950,6 +2070,7 @@
       state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
       if (state.cardPayments) delete state.cardPayments[ym];
+      state.cardPaymentLogs = (state.cardPaymentLogs || []).filter(p => p.cycle !== ym);
       state.extraLogs = (state.extraLogs || []).filter(x => dateToCalendarMonth(x.date, ym) !== ym);
       saveState(`Cleared data for cycle ${ym}`, prev);
     }
