@@ -732,7 +732,7 @@
           </label>
           <label class="field">Category
             <select id="cCat" onchange="toggleInstallmentBox()">
-              <option value="Installment">Installment (Existing / New Plan)</option>
+              <option value="Installment">Installment (1st Month Already Paid)</option>
               <option value="Fuel">Fuel</option>
               <option value="Food & Groceries">Food & Groceries</option>
               <option value="Bills & Reload">Bills & Reload</option>
@@ -744,10 +744,10 @@
         <div id="instBox" class="inst-box show">
           <div class="form-row-3" style="margin-bottom:8px;">
             <label class="field">Total Months (Tenure)
-              <input type="number" min="1" max="60" id="cMonths" value="6" oninput="updateInstPreview()" />
+              <input type="number" min="1" max="60" id="cMonths" value="3" oninput="updateInstPreview()" />
             </label>
-            <label class="field">Already Paid / Settled Months
-              <input type="number" min="0" max="59" id="cPaidMonths" value="0" oninput="updateInstPreview()" />
+            <label class="field">Already Paid Months (1st Mo Default)
+              <input type="number" min="0" max="59" id="cPaidMonths" value="1" oninput="updateInstPreview()" />
             </label>
             <label class="field">Amount Mode
               <select id="cAmtMode" onchange="updateInstPreview()">
@@ -756,7 +756,7 @@
               </select>
             </label>
           </div>
-          <label class="field" style="margin-bottom:0;">Plan Summary (Paid months go to past cycles • Remaining hold limit)
+          <label class="field" style="margin-bottom:0;">Plan Summary (1st month already paid • Remaining months go to next cycles)
             <input type="text" id="cInstPreview" readonly />
           </label>
         </div>
@@ -935,7 +935,7 @@
             <select id="exType" onchange="toggleExtraFinanceBox()">
               <option value="income">Additional Income (+)</option>
               <option value="expense">This Month Expense (- from Salary)</option>
-              <option value="finance">Finance / Installment Plan (-)</option>
+              <option value="finance">Finance / Installment Plan (1st Mo Paid)</option>
             </select>
           </label>
         </div>
@@ -943,10 +943,10 @@
         <div id="exFinBox" class="inst-box">
           <div class="form-row-3" style="margin-bottom:8px;">
             <label class="field">Total Months (Tenure)
-              <input type="number" min="1" max="120" id="exMonths" value="12" oninput="updateExtraFinPreview()" />
+              <input type="number" min="1" max="120" id="exMonths" value="3" oninput="updateExtraFinPreview()" />
             </label>
-            <label class="field">Already Paid Months
-              <input type="number" min="0" max="119" id="exPaidMonths" value="0" oninput="updateExtraFinPreview()" />
+            <label class="field">Already Paid Months (1st Mo Default)
+              <input type="number" min="0" max="119" id="exPaidMonths" value="1" oninput="updateExtraFinPreview()" />
             </label>
             <label class="field">Amount Mode
               <select id="exAmtMode" onchange="updateExtraFinPreview()">
@@ -955,7 +955,7 @@
               </select>
             </label>
           </div>
-          <label class="field" style="margin-bottom:0;">Finance Plan Summary (Visible from start of due month • Turns RED if overdue)
+          <label class="field" style="margin-bottom:0;">Finance Plan Summary (1st month already paid • Remaining months upcoming)
             <input type="text" id="exFinPreview" readonly />
           </label>
         </div>
@@ -1055,8 +1055,9 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_live_v2";
+    const STORAGE_KEY = "salary_card_inst_limit_live_v3";
     const LEGACY_KEYS = [
+      "salary_card_inst_limit_live_v2",
       "salary_card_inst_limit_live_v1",
       "salary_card_inst_limit_v9",
       "salary_card_inst_limit_v8",
@@ -1260,7 +1261,7 @@
       const amt = parseFloat(document.getElementById("cAmt").value) || 0;
       const perMonth = mode === "total" ? (amt / months) : amt;
       document.getElementById("cInstPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) in past cycles • Rem (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
+        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) upfront • Rem (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
     }
 
     function toggleExtraFinanceBox() {
@@ -1285,7 +1286,7 @@
       const amt = parseFloat(document.getElementById("exAmt").value) || 0;
       const perMonth = mode === "total" ? (amt / months) : amt;
       document.getElementById("exFinPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Tot: Rs. ${fmt(perMonth * months)} • Rem (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
+        `Mo: Rs. ${fmt(perMonth)} • Paid (${paid}m) upfront • Rem (${months - paid}m): Rs. ${fmt(perMonth * (months - paid))}`;
     }
 
     function onDateChange() {
@@ -1692,7 +1693,7 @@
         state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
         document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
         updateExtraFinPreview();
-        saveState(`Added ${months}-month finance "${desc}"`, prev);
+        saveState(`Added ${months}-month finance "${desc}" (${paidMonths} paid upfront)`, prev);
         return;
       }
 
@@ -1738,7 +1739,7 @@
         }
         document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
         updateInstPreview();
-        saveState(`Added ${months}-month card plan "${rawDesc}"`, prev);
+        saveState(`Added ${months}-month card plan "${rawDesc}" (${paidMonths} paid upfront)`, prev);
         return;
       }
 
