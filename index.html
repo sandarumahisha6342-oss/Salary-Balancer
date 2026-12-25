@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="si" data-mode="dark" data-theme="ocean">
+<html lang="en" data-mode="dark" data-theme="ocean">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -461,8 +461,8 @@
         <p>Inc 10th (Att 1→30/31) • Sal 25th (OT 11→10) • Card Stmt 6th → Due 26th (20d)</p>
       </div>
       <div class="header-controls">
-        <button type="button" class="btn-sub" id="btnUndo" onclick="undoStep()" title="Undo (Max 5 steps)" disabled>↩ Undo (0)</button>
-        <button type="button" class="btn-sub" id="btnRedo" onclick="redoStep()" title="Redo (Max 5 steps)" disabled>↪ Redo (0)</button>
+        <button type="button" class="btn-sub" id="btnUndo" onclick="undoStep()" title="Undo (Max 5 steps)" disabled>Undo (0)</button>
+        <button type="button" class="btn-sub" id="btnRedo" onclick="redoStep()" title="Redo (Max 5 steps)" disabled>Redo (0)</button>
         <button type="button" class="btn-mode" id="btnModeToggle" onclick="toggleColorMode()">Light Mode</button>
         <button type="button" class="btn-sub" onclick="jumpToTodayCycle()">Today Cycle</button>
         <input type="month" id="periodSelect" style="width:auto; height:34px; padding:4px 8px;" onchange="onCycleChange()" />
@@ -472,7 +472,7 @@
   </header>
 
   <div class="swipe-hint-strip" aria-hidden="true">
-    <span class="swipe-pill">↔ Swipe Left / Right to switch tabs</span>
+    <span class="swipe-pill">Swipe Left / Right to switch tabs</span>
     <div class="swipe-dots" id="swipeDots">
       <span class="swipe-dot active"></span>
       <span class="swipe-dot"></span>
@@ -525,10 +525,10 @@
         </div>
 
         <div class="form-row-2">
-          <label class="field">IN TIME (Manual — No auto-change)
+          <label class="field">IN TIME (Manual - No auto-change)
             <input type="time" id="otIn" value="07:30" />
           </label>
-          <label class="field">OUT TIME (Weekday OT &gt;16:30 no cap • Sat Dbl 13:30→17:00, Trp &gt;17:00)
+          <label class="field">OUT TIME (Weekday OT after 16:30 no cap • Sat Dbl 13:30→17:00, Trp after 17:00)
             <input type="time" id="otOut" value="20:30" />
           </label>
         </div>
@@ -632,7 +632,7 @@
             <select id="cfgAccrualMode">
               <option value="fixed_full">Fixed Full Entitlement (Use Annual Leave Directly)</option>
               <option value="anniversary">Every 12 Months from Join Date</option>
-              <option value="monthly_prorated">Monthly Earned (Annual ÷ 12 per Completed Month)</option>
+              <option value="monthly_prorated">Monthly Earned (Annual / 12 per Completed Month)</option>
             </select>
           </label>
           <label class="field">Annual Leave Entitlement (Days)
@@ -654,7 +654,7 @@
       </div>
 
       <div class="card">
-        <h3>DATA Sheet — Editable Salary & Rate Settings</h3>
+        <h3>DATA Sheet - Editable Salary & Rate Settings</h3>
         <div class="grid-2" style="gap:10px;">
           <label class="field">Basic Salary (Rs.)
             <input type="number" id="cfgBasic" oninput="previewRates()" />
@@ -662,7 +662,7 @@
           <label class="field">New Allowance (Rs.)
             <input type="number" id="cfgAllow" />
           </label>
-          <label class="field">Incentive — Paid on 10th (Att 1→30/31)
+          <label class="field">Incentive - Paid on 10th (Att 1→30/31)
             <input type="number" id="cfgIncentive" />
           </label>
           <label class="field">Meal Allowance / Day (Rs.)
@@ -674,22 +674,22 @@
           <label class="field">Late Time Deduction (Rs.)
             <input type="number" id="cfgLate" />
           </label>
-          <label class="field">Hourly Rate (Basic ÷ 240)
+          <label class="field">Hourly Rate (Basic / 240)
             <input type="text" id="rateHourBase" readonly />
           </label>
-          <label class="field">Normal OT Rate (Basic/240×1.5)
+          <label class="field">Normal OT Rate (Basic/240 x 1.5)
             <input type="text" id="rateNorm" readonly />
           </label>
-          <label class="field">Double OT Rate (Basic/240×2)
+          <label class="field">Double OT Rate (Basic/240 x 2)
             <input type="text" id="rateDbl" readonly />
           </label>
-          <label class="field">Triple OT Rate (Basic/240×3)
+          <label class="field">Triple OT Rate (Basic/240 x 3)
             <input type="text" id="rateTrp" readonly />
           </label>
-          <label class="field">D/W SAT Rate (Basic/240×8/2)
+          <label class="field">D/W SAT Rate (Basic/240 x 8 / 2)
             <input type="text" id="rateDwSat" readonly />
           </label>
-          <label class="field">Full Day Wage (Basic/240×8)
+          <label class="field">Full Day Wage (Basic/240 x 8)
             <input type="text" id="rateDwFull" readonly />
           </label>
         </div>
@@ -707,7 +707,7 @@
           <span class="sub-pill" id="lblCardDueInfo"></span>
         </div>
         <div class="limit-bar">
-          <label class="field">Credit Card Total Limit (Rs. — Enter or Edit Anytime)
+          <label class="field">Credit Card Total Limit (Rs. - Enter or Edit Anytime)
             <input type="number" step="0.01" id="cardLimitInput" placeholder="Enter your card limit" />
           </label>
           <button type="button" class="btn-limit" onclick="updateCardLimit()">Update Limit</button>
@@ -826,7 +826,7 @@
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
           <label class="field" style="flex:1; min-width:220px;">Card Payment Source (Final Balance Impact)
             <select id="cfgCardPaySource" onchange="changeCardPaySource()">
-              <option value="salary">From Salary (Already deducted — don't add paid back)</option>
+              <option value="salary">From Salary (Already deducted - don't add paid back)</option>
               <option value="outside">From Outside / Extra Cash (Reduce remaining due in balance)</option>
             </select>
           </label>
@@ -870,16 +870,16 @@
       </div>
     </section>
 
-    <!-- TAB 4: BALANCE -->
+    <!-- TAB 4: BALANCE (SUMMARY ONLY) -->
     <section id="tab-summary" class="panel">
       <div class="grid-4">
         <div class="stat">
-          <div class="lbl">To Receive (හම්බවෙන්න තියෙන)</div>
+          <div class="lbl">To Receive</div>
           <div class="val pos" id="sumToReceive">Rs. 0.00</div>
           <div class="sub-val" id="sumToReceiveSub">0 pending items</div>
         </div>
         <div class="stat">
-          <div class="lbl">To Pay (දෙන්න තියෙන)</div>
+          <div class="lbl">To Pay</div>
           <div class="val neg" id="sumToPay">Rs. 0.00</div>
           <div class="sub-val" id="sumToPaySub">0 pending items</div>
         </div>
@@ -895,55 +895,15 @@
         </div>
       </div>
 
-      <!-- RECEIVABLES & PAYABLES (IOU) QUICK ENTRY & SUMMARY -->
       <div class="card">
         <div class="card-head-row">
           <div>
-            <h3>Pending Receivables (හම්බවෙන්න තියෙන) & Payables (දෙන්න තියෙන)</h3>
-            <div class="sub-pill" id="lblIouOverviewDesc">Total To Receive: Rs. 0.00 • Total To Pay: Rs. 0.00 • Net IOU: Rs. 0.00</div>
+            <h3>Receivables & Payables Summary</h3>
+            <div class="sub-pill" id="lblIouOverviewDesc">To Receive: Rs. 0.00 • To Pay: Rs. 0.00 • Net IOU: Rs. 0.00</div>
           </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn-sub" id="iouFilter-all" onclick="setIouFilter('all')">All</button>
-            <button type="button" class="btn-sub" id="iouFilter-receive" onclick="setIouFilter('receive')">To Receive</button>
-            <button type="button" class="btn-sub" id="iouFilter-pay" onclick="setIouFilter('pay')">To Pay</button>
-            <button type="button" class="btn-sub" id="iouFilter-settled" onclick="setIouFilter('settled')">Settled</button>
-          </div>
+          <button type="button" class="btn-sub" onclick="openTab('extra', document.getElementById('btn-extra'))">Record in Extra Tab →</button>
         </div>
-
-        <div class="iou-form-grid" style="margin-bottom:12px;">
-          <label class="field">Type
-            <select id="iouDir">
-              <option value="receive">To Receive (හම්බවෙන්න)</option>
-              <option value="pay">To Pay (දෙන්න)</option>
-            </select>
-          </label>
-          <label class="field">Date / Target
-            <input type="date" id="iouDate" />
-          </label>
-          <label class="field">Description (Person / Reason)
-            <input type="text" id="iouDesc" placeholder="e.g. Bhanuka loan, Refund, Rent share" />
-          </label>
-          <label class="field">Amount (Rs.)
-            <input type="number" step="0.01" min="0" id="iouAmt" placeholder="0.00" />
-          </label>
-          <button type="button" class="btn-limit" onclick="addIouRow()">+ Add</button>
-        </div>
-
-        <div class="table-wrap">
-          <table style="min-width:640px;">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Direction</th>
-                <th>Description</th>
-                <th>Status</th>
-                <th class="right">Amount (Rs.)</th>
-                <th class="right">Action</th>
-              </tr>
-            </thead>
-            <tbody id="iouBody"></tbody>
-          </table>
-        </div>
+        <table class="kv-table" id="iouSummaryTable"></table>
       </div>
 
       <div class="card">
@@ -989,7 +949,7 @@
       </div>
     </section>
 
-    <!-- TAB 5: EXTRA INC & EXP -->
+    <!-- TAB 5: EXTRA INC, EXP & IOU RECORDS -->
     <section id="tab-extra" class="panel">
       <div class="grid-3">
         <div class="stat">
@@ -1003,6 +963,56 @@
         <div class="stat">
           <div class="lbl">Remaining Finance & Koko (All Cycles)</div>
           <div class="val warn" id="exRemFinance">Rs. 0.00</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <div>
+            <h3>Record Receivables & Payables</h3>
+            <div class="sub-pill" id="lblExtraIouSummary">Pending In: Rs. 0.00 • Pending Out: Rs. 0.00</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-sub" id="iouFilter-all" onclick="setIouFilter('all')">All</button>
+            <button type="button" class="btn-sub" id="iouFilter-receive" onclick="setIouFilter('receive')">To Receive</button>
+            <button type="button" class="btn-sub" id="iouFilter-pay" onclick="setIouFilter('pay')">To Pay</button>
+            <button type="button" class="btn-sub" id="iouFilter-settled" onclick="setIouFilter('settled')">Settled</button>
+          </div>
+        </div>
+
+        <div class="iou-form-grid" style="margin-bottom:12px;">
+          <label class="field">Type
+            <select id="iouDir">
+              <option value="receive">To Receive</option>
+              <option value="pay">To Pay</option>
+            </select>
+          </label>
+          <label class="field">Date / Target
+            <input type="date" id="iouDate" />
+          </label>
+          <label class="field">Description (Person / Reason)
+            <input type="text" id="iouDesc" placeholder="e.g. Loan refund, Rent share, Reimbursement" />
+          </label>
+          <label class="field">Amount (Rs.)
+            <input type="number" step="0.01" min="0" id="iouAmt" placeholder="0.00" />
+          </label>
+          <button type="button" class="btn-limit" onclick="addIouRow()">+ Add</button>
+        </div>
+
+        <div class="table-wrap">
+          <table style="min-width:640px;">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Direction</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th class="right">Amount (Rs.)</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="iouBody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -1127,27 +1137,27 @@
   <nav class="bottom-nav-wrap" aria-label="Bottom bubble tab navigation">
     <div class="bottom-tabs" id="bottomTabs">
       <button type="button" class="b-tab-btn active" id="btn-ot" onclick="openTab('ot', this)" title="Salary & OT">
-        <span class="b-icon-bubble">⏱️</span>
+        <span class="b-icon-bubble">OT</span>
         <span class="b-tab-lbl">Salary/OT</span>
       </button>
       <button type="button" class="b-tab-btn" id="btn-data" onclick="openTab('data', this)" title="DATA & Leave">
-        <span class="b-icon-bubble">📋</span>
+        <span class="b-icon-bubble">LV</span>
         <span class="b-tab-lbl">DATA/Lv</span>
       </button>
       <button type="button" class="b-tab-btn" id="btn-card" onclick="openTab('card', this)" title="Credit & Exp">
-        <span class="b-icon-bubble">💳</span>
+        <span class="b-icon-bubble">CC</span>
         <span class="b-tab-lbl">Card</span>
       </button>
       <button type="button" class="b-tab-btn" id="btn-summary" onclick="openTab('summary', this)" title="Balance">
-        <span class="b-icon-bubble">⚖️</span>
+        <span class="b-icon-bubble">BAL</span>
         <span class="b-tab-lbl">Balance</span>
       </button>
       <button type="button" class="b-tab-btn" id="btn-extra" onclick="openTab('extra', this)" title="Extra Inc & Exp">
-        <span class="b-icon-bubble">💼</span>
+        <span class="b-icon-bubble">EXT</span>
         <span class="b-tab-lbl">Extra</span>
       </button>
       <button type="button" class="b-tab-btn" id="btn-settings" onclick="openTab('settings', this)" title="Settings">
-        <span class="b-icon-bubble">🎨</span>
+        <span class="b-icon-bubble">THM</span>
         <span class="b-tab-lbl">Theme</span>
       </button>
     </div>
@@ -1256,8 +1266,8 @@
     function updateUndoRedoButtons() {
       const uBtn = document.getElementById("btnUndo");
       const rBtn = document.getElementById("btnRedo");
-      if (uBtn) { uBtn.disabled = undoStack.length === 0; uBtn.textContent = `↩ Undo (${undoStack.length})`; }
-      if (rBtn) { rBtn.disabled = redoStack.length === 0; rBtn.textContent = `↪ Redo (${redoStack.length})`; }
+      if (uBtn) { uBtn.disabled = undoStack.length === 0; uBtn.textContent = `Undo (${undoStack.length})`; }
+      if (rBtn) { rBtn.disabled = redoStack.length === 0; rBtn.textContent = `Redo (${redoStack.length})`; }
     }
 
     function pushUndoSnapshot(prevSnapshot) {
@@ -1322,8 +1332,8 @@
       state.settings.cardPaySource = val === "outside" ? "outside" : "salary";
       saveState(
         state.settings.cardPaySource === "salary"
-          ? "Card payment source: From Salary (paid bill won't add back to balance)"
-          : "Card payment source: Outside / Extra Cash (remaining due reduces balance)",
+          ? "Card payment source: From Salary"
+          : "Card payment source: Outside / Extra Cash",
         prev
       );
     }
@@ -1504,7 +1514,7 @@
       if (msg) showStatus(msg);
     }
 
-    // ---- BALANCE TAB: RECEIVABLES & PAYABLES (IOU) ----
+    // ---- RECEIVABLES & PAYABLES (IOU) ----
     function setIouFilter(mode) {
       iouFilterMode = mode;
       renderAll();
@@ -1618,7 +1628,7 @@
       const target = (state.cardPaymentLogs || []).find(p => String(p.id) === String(id));
       if (!target) return;
       state.cardPaymentLogs = (state.cardPaymentLogs || []).filter(p => String(p.id) !== String(id));
-      saveState(`Removed Rs. ${fmt(target.amount)} payment (Undo available)`, prev);
+      saveState(`Removed Rs. ${fmt(target.amount)} payment`, prev);
     }
 
     function payFullStatement() {
@@ -1645,7 +1655,7 @@
       const prev = cloneObj(state);
       state.cardPaymentLogs = (state.cardPaymentLogs || []).filter(p => p.cycle !== ym);
       if (state.cardPayments) delete state.cardPayments[ym];
-      saveState(`Reset all bill payments for ${ym} (Undo available)`, prev);
+      saveState(`Reset all bill payments for ${ym}`, prev);
     }
 
     function jumpToTodayCycle() {
@@ -1971,7 +1981,7 @@
         }
         document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
         updateCardKokoPreview();
-        saveState(`Added Koko card plan "${rawDesc}" (1/3 Paid, 2/3 & 3/3 split by 6th cycle)`, prev);
+        saveState(`Added Koko card plan "${rawDesc}"`, prev);
         return;
       }
 
@@ -2250,13 +2260,13 @@
 
       document.getElementById("lblAllUnpaidFinTotal").textContent = `Total Unpaid: Rs. ${fmt(extra.remainingFinanceAll)} (${extra.allUnpaidFinance.length} items)`;
       document.getElementById("sumUnpaidFinBody").innerHTML = extra.allUnpaidFinance.length === 0
-        ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No unpaid finance or Koko installments!</td></tr>`
+        ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No unpaid finance or Koko installments.</td></tr>`
         : extra.allUnpaidFinance.map(entry => {
             const isOverdue = entry.date < todayIso;
             return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isOverdue ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-due-soon">UPCOMING</span>`}</td><td class="right neg">-${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button></td></tr>`;
           }).join("");
 
-      // ---- BALANCE TAB: IOU RENDER ----
+      // ---- IOU SUMMARY & EXTRA LIST RENDER ----
       const iou = computeIouStats();
       ["all", "receive", "pay", "settled"].forEach(m => {
         const b = document.getElementById("iouFilter-" + m);
@@ -2271,14 +2281,28 @@
       document.getElementById("sumToPay").textContent = `Rs. ${fmt(iou.totalPay)}`;
       document.getElementById("sumToPaySub").textContent = `${iou.pendingPayCount} pending to pay`;
       document.getElementById("lblIouOverviewDesc").textContent =
-        `Total To Receive: Rs. ${fmt(iou.totalReceive)} • Total To Pay: Rs. ${fmt(iou.totalPay)} • Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
+        `To Receive: Rs. ${fmt(iou.totalReceive)} • To Pay: Rs. ${fmt(iou.totalPay)} • Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
+      document.getElementById("lblExtraIouSummary").textContent =
+        `Pending In: Rs. ${fmt(iou.totalReceive)} • Pending Out: Rs. ${fmt(iou.totalPay)}`;
 
-      const filteredIou = iou.list.slice().sort((a, b) => (a.settled === b.settled ? (b.date || "").localeCompare(a.date || "") : (a.settled ? 1 : -1))).filter(item => {
-        if (iouFilterMode === "receive") return item.dir === "receive" && !item.settled;
-        if (iouFilterMode === "pay") return item.dir === "pay" && !item.settled;
-        if (iouFilterMode === "settled") return !!item.settled;
-        return true;
-      });
+      const iouSummaryTable = document.getElementById("iouSummaryTable");
+      if (iouSummaryTable) {
+        iouSummaryTable.innerHTML = `
+          <tr><td>Pending To Receive</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr>
+          <tr><td>Pending To Pay</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr>
+          <tr class="tot"><td>Net Pending IOU</td><td class="right ${iou.netIou >= 0 ? "pos" : "neg"}">${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}</td></tr>
+        `;
+      }
+
+      const filteredIou = iou.list
+        .slice()
+        .sort((a, b) => (a.settled === b.settled ? (b.date || "").localeCompare(a.date || "") : (a.settled ? 1 : -1)))
+        .filter(item => {
+          if (iouFilterMode === "receive") return item.dir === "receive" && !item.settled;
+          if (iouFilterMode === "pay") return item.dir === "pay" && !item.settled;
+          if (iouFilterMode === "settled") return !!item.settled;
+          return true;
+        });
 
       const iouBody = document.getElementById("iouBody");
       iouBody.innerHTML = filteredIou.length === 0
@@ -2314,8 +2338,8 @@
         <tr><td>Salary Cycle (10th Inc • 25th OT ${info.salStart}→${info.salEnd})</td><td class="right">${ym}</td></tr>
         <tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr>
         <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
-        <tr><td>Pending To Receive (හම්බවෙන්න තියෙන)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr>
-        <tr><td>Pending To Pay (දෙන්න තියෙන)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr>
+        <tr><td>Pending To Receive</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr>
+        <tr><td>Pending To Pay</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr>
         <tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
         <tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
         <tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
