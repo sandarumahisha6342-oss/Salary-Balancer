@@ -295,6 +295,9 @@
 
     .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .iou-form-grid {
+      display: grid; grid-template-columns: 135px 140px 1fr 140px auto; gap: 8px; align-items: end;
+    }
     .limit-bar {
       display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end;
       margin-bottom: 12px;
@@ -434,11 +437,14 @@
     }
     .pay-history-title { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
 
+    @media (max-width: 860px) {
+      .iou-form-grid { grid-template-columns: 1fr 1fr; }
+    }
     @media (max-width: 780px) {
       .stmt-pay-bar { grid-template-columns: 1fr 1fr; }
     }
     @media (max-width: 480px) {
-      .form-row-2, .form-row-3, .att-btn-bar, .stmt-pay-bar { grid-template-columns: 1fr; }
+      .form-row-2, .form-row-3, .att-btn-bar, .stmt-pay-bar, .iou-form-grid { grid-template-columns: 1fr; }
       .kv-table { font-size: 0.75rem; }
       .kv-table td:first-child { width: 56%; }
       .kv-table td.right { width: 44%; font-size: 0.73rem; }
@@ -866,11 +872,16 @@
 
     <!-- TAB 4: BALANCE -->
     <section id="tab-summary" class="panel">
-      <div class="grid-3">
+      <div class="grid-4">
         <div class="stat">
-          <div class="lbl">Available Card Limit</div>
-          <div class="val pos" id="sumAvailLimit">Rs. 0.00</div>
-          <div class="sub-val" id="sumCardDueSub">Stmt 6th • Due 26th (25th Sal)</div>
+          <div class="lbl">To Receive (හම්බවෙන්න තියෙන)</div>
+          <div class="val pos" id="sumToReceive">Rs. 0.00</div>
+          <div class="sub-val" id="sumToReceiveSub">0 pending items</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">To Pay (දෙන්න තියෙන)</div>
+          <div class="val neg" id="sumToPay">Rs. 0.00</div>
+          <div class="sub-val" id="sumToPaySub">0 pending items</div>
         </div>
         <div class="stat">
           <div class="lbl">Net Salary (10th + 25th)</div>
@@ -880,7 +891,58 @@
         <div class="stat">
           <div class="lbl">Final Remaining Balance</div>
           <div class="val" id="sumFinalBal">Rs. 0.00</div>
-          <div class="sub-val" id="sumFinalBalSub">Card deducted from salary</div>
+          <div class="sub-val" id="sumFinalBalSub">Includes pending IOU</div>
+        </div>
+      </div>
+
+      <!-- RECEIVABLES & PAYABLES (IOU) QUICK ENTRY & SUMMARY -->
+      <div class="card">
+        <div class="card-head-row">
+          <div>
+            <h3>Pending Receivables (හම්බවෙන්න තියෙන) & Payables (දෙන්න තියෙන)</h3>
+            <div class="sub-pill" id="lblIouOverviewDesc">Total To Receive: Rs. 0.00 • Total To Pay: Rs. 0.00 • Net IOU: Rs. 0.00</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-sub" id="iouFilter-all" onclick="setIouFilter('all')">All</button>
+            <button type="button" class="btn-sub" id="iouFilter-receive" onclick="setIouFilter('receive')">To Receive</button>
+            <button type="button" class="btn-sub" id="iouFilter-pay" onclick="setIouFilter('pay')">To Pay</button>
+            <button type="button" class="btn-sub" id="iouFilter-settled" onclick="setIouFilter('settled')">Settled</button>
+          </div>
+        </div>
+
+        <div class="iou-form-grid" style="margin-bottom:12px;">
+          <label class="field">Type
+            <select id="iouDir">
+              <option value="receive">To Receive (හම්බවෙන්න)</option>
+              <option value="pay">To Pay (දෙන්න)</option>
+            </select>
+          </label>
+          <label class="field">Date / Target
+            <input type="date" id="iouDate" />
+          </label>
+          <label class="field">Description (Person / Reason)
+            <input type="text" id="iouDesc" placeholder="e.g. Bhanuka loan, Refund, Rent share" />
+          </label>
+          <label class="field">Amount (Rs.)
+            <input type="number" step="0.01" min="0" id="iouAmt" placeholder="0.00" />
+          </label>
+          <button type="button" class="btn-limit" onclick="addIouRow()">+ Add</button>
+        </div>
+
+        <div class="table-wrap">
+          <table style="min-width:640px;">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Direction</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th class="right">Amount (Rs.)</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="iouBody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -1092,8 +1154,9 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_live_v3";
+    const STORAGE_KEY = "salary_card_inst_limit_live_v4";
     const LEGACY_KEYS = [
+      "salary_card_inst_limit_live_v3",
       "salary_card_inst_limit_live_v2",
       "salary_card_inst_limit_live_v1",
       "salary_card_inst_limit_v9",
@@ -1112,6 +1175,7 @@
 
     let memoryBackup = null;
     let activeTabId = "ot";
+    let iouFilterMode = "all";
     let undoStack = [];
     let redoStack = [];
 
@@ -1215,7 +1279,7 @@
     function redoStep() {
       if (redoStack.length === 0) return showStatus("Nothing to redo (max 5 steps)");
       undoStack.push(cloneObj(state));
-      if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+      if (undoStack.length > MAX_UNDO_STEPS) redoStack.shift();
       state = redoStack.pop();
       persistStateOnly(); applyAppearance(); renderAll(); updateUndoRedoButtons();
       showStatus(`Redid step (${redoStack.length} redo left)`);
@@ -1388,6 +1452,7 @@
       },
       cardPayments: {},
       cardPaymentLogs: [],
+      iouLogs: [],
       otLogs: [], cardLogs: [], extraLogs: []
     };
 
@@ -1414,6 +1479,7 @@
                 settings: { ...defaultState.settings, ...(p.settings || {}) },
                 cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
                 cardPaymentLogs: normalizePaymentLogs(p),
+                iouLogs: Array.isArray(p.iouLogs) ? p.iouLogs : [],
                 otLogs: Array.isArray(p.otLogs) ? p.otLogs : [],
                 cardLogs: Array.isArray(p.cardLogs) ? p.cardLogs : [],
                 extraLogs: Array.isArray(p.extraLogs) ? p.extraLogs : []
@@ -1436,6 +1502,68 @@
       if (prevSnapshot) pushUndoSnapshot(prevSnapshot);
       persistStateOnly(); applyAppearance(); renderAll(); updateUndoRedoButtons();
       if (msg) showStatus(msg);
+    }
+
+    // ---- BALANCE TAB: RECEIVABLES & PAYABLES (IOU) ----
+    function setIouFilter(mode) {
+      iouFilterMode = mode;
+      renderAll();
+    }
+
+    function addIouRow() {
+      const dir = document.getElementById("iouDir").value === "pay" ? "pay" : "receive";
+      const date = document.getElementById("iouDate").value || getTodayIso();
+      const desc = (document.getElementById("iouDesc").value || (dir === "receive" ? "To Receive" : "To Pay")).trim();
+      const amt = parseFloat(document.getElementById("iouAmt").value) || 0;
+      if (amt <= 0) return showStatus("Enter an amount greater than 0");
+      const prev = cloneObj(state);
+      if (!Array.isArray(state.iouLogs)) state.iouLogs = [];
+      state.iouLogs.push({
+        id: Date.now(),
+        dir,
+        date,
+        desc,
+        amount: Number(amt.toFixed(2)),
+        settled: false
+      });
+      document.getElementById("iouDesc").value = "";
+      document.getElementById("iouAmt").value = "";
+      saveState(dir === "receive" ? `Added To Receive: "${desc}"` : `Added To Pay: "${desc}"`, prev);
+    }
+
+    function toggleIouSettled(id) {
+      const item = (state.iouLogs || []).find(x => String(x.id) === String(id));
+      if (!item) return;
+      const prev = cloneObj(state);
+      item.settled = !item.settled;
+      const label = item.dir === "receive"
+        ? (item.settled ? `Marked "${item.desc}" as Received` : `Reopened "${item.desc}" as Pending`)
+        : (item.settled ? `Marked "${item.desc}" as Paid` : `Reopened "${item.desc}" as Pending`);
+      saveState(label, prev);
+    }
+
+    function deleteIouRow(id) {
+      const item = (state.iouLogs || []).find(x => String(x.id) === String(id));
+      if (!item) return;
+      const prev = cloneObj(state);
+      state.iouLogs = (state.iouLogs || []).filter(x => String(x.id) !== String(id));
+      saveState(`Removed "${item.desc}"`, prev);
+    }
+
+    function computeIouStats() {
+      const list = Array.isArray(state.iouLogs) ? state.iouLogs : [];
+      const pendingReceive = list.filter(x => x.dir === "receive" && !x.settled);
+      const pendingPay = list.filter(x => x.dir === "pay" && !x.settled);
+      const totalReceive = pendingReceive.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const totalPay = pendingPay.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      return {
+        list,
+        pendingReceiveCount: pendingReceive.length,
+        pendingPayCount: pendingPay.length,
+        totalReceive,
+        totalPay,
+        netIou: totalReceive - totalPay
+      };
     }
 
     function updateCardLimit() {
@@ -1528,6 +1656,7 @@
       document.getElementById("otDate").value = todayIso;
       document.getElementById("cDate").value = info.cardStmtDate;
       document.getElementById("exDate").value = todayIso;
+      document.getElementById("iouDate").value = todayIso;
       onDateChange(); renderAll();
       showStatus(`Switched to live cycle ${liveCycle}`);
     }
@@ -1540,6 +1669,7 @@
       document.getElementById("otDate").value = defDt;
       document.getElementById("cDate").value = info.cardStmtDate;
       document.getElementById("exDate").value = defDt;
+      document.getElementById("iouDate").value = defDt;
       onDateChange(); renderAll();
     }
 
@@ -2126,24 +2256,66 @@
             return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isOverdue ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-due-soon">UPCOMING</span>`}</td><td class="right neg">-${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button></td></tr>`;
           }).join("");
 
+      // ---- BALANCE TAB: IOU RENDER ----
+      const iou = computeIouStats();
+      ["all", "receive", "pay", "settled"].forEach(m => {
+        const b = document.getElementById("iouFilter-" + m);
+        if (b) {
+          b.style.borderColor = iouFilterMode === m ? "var(--accent)" : "var(--border)";
+          b.style.color = iouFilterMode === m ? "var(--accent)" : "var(--text)";
+        }
+      });
+
+      document.getElementById("sumToReceive").textContent = `Rs. ${fmt(iou.totalReceive)}`;
+      document.getElementById("sumToReceiveSub").textContent = `${iou.pendingReceiveCount} pending to receive`;
+      document.getElementById("sumToPay").textContent = `Rs. ${fmt(iou.totalPay)}`;
+      document.getElementById("sumToPaySub").textContent = `${iou.pendingPayCount} pending to pay`;
+      document.getElementById("lblIouOverviewDesc").textContent =
+        `Total To Receive: Rs. ${fmt(iou.totalReceive)} • Total To Pay: Rs. ${fmt(iou.totalPay)} • Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
+
+      const filteredIou = iou.list.slice().sort((a, b) => (a.settled === b.settled ? (b.date || "").localeCompare(a.date || "") : (a.settled ? 1 : -1))).filter(item => {
+        if (iouFilterMode === "receive") return item.dir === "receive" && !item.settled;
+        if (iouFilterMode === "pay") return item.dir === "pay" && !item.settled;
+        if (iouFilterMode === "settled") return !!item.settled;
+        return true;
+      });
+
+      const iouBody = document.getElementById("iouBody");
+      iouBody.innerHTML = filteredIou.length === 0
+        ? `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No items in this filter. Add pending receivables or payables above.</td></tr>`
+        : filteredIou.map(item => {
+            const isRec = item.dir === "receive";
+            const dirBadge = isRec ? `<span class="badge-inc">To Receive</span>` : `<span class="badge-exp">To Pay</span>`;
+            const statusLabel = item.settled ? (isRec ? "Received" : "Paid") : (isRec ? "Pending In" : "Pending Out");
+            const actionLabel = item.settled ? "Reopen" : (isRec ? "Mark Received" : "Mark Paid");
+            return `<tr>
+              <td>${item.date || "-"}</td>
+              <td>${dirBadge}</td>
+              <td>${item.desc}</td>
+              <td><span class="${item.settled ? "badge-settled" : "badge-due-soon"}">${statusLabel}</span></td>
+              <td class="right ${isRec ? "pos" : "neg"}">${isRec ? "+" : "-"}Rs. ${fmt(item.amount)}</td>
+              <td class="right" style="display:flex; gap:5px; justify-content:flex-end;">
+                <button type="button" class="btn-settle ${item.settled ? "done" : ""}" onclick="toggleIouSettled('${item.id}')">${actionLabel}</button>
+                <button type="button" class="btn-del" onclick="deleteIouRow('${item.id}')">Del</button>
+              </td>
+            </tr>`;
+          }).join("");
+
       const cardSettlementDue = cardCycle.remainingDue;
       const cardDeductionForBalance = paySource === "outside" ? cardCycle.remainingDue : cardCycle.statementTotal;
-      const finalBal = sal.netSalary + extra.extraIncome - extra.extraOutflow - cardDeductionForBalance;
+      const finalBal = sal.netSalary + extra.extraIncome - extra.extraOutflow - cardDeductionForBalance + iou.totalReceive - iou.totalPay;
 
-      document.getElementById("sumAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
-      document.getElementById("sumAvailLimit").className = `val ${cardStats.exceededAmount > 0 ? "neg" : "pos"}`;
-      document.getElementById("sumCardDueSub").textContent = isCardDueOverdue ? `OVERDUE (${info.cardDueDate})` : `Stmt ${info.cardStmtDate} • Due ${info.cardDueDate}`;
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(sal.netSalary)}`;
       document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
       document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
-      document.getElementById("sumFinalBalSub").textContent = paySource === "outside"
-        ? "Outside cash paid • Rem due deducted"
-        : "From salary • Paid bill won't add back";
+      document.getElementById("sumFinalBalSub").textContent = `Card avail: Rs. ${fmt(cardStats.availableLimit)} • Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
 
       document.getElementById("linkedBreakdownTable").innerHTML = `
         <tr><td>Salary Cycle (10th Inc • 25th OT ${info.salStart}→${info.salEnd})</td><td class="right">${ym}</td></tr>
         <tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr>
         <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
+        <tr><td>Pending To Receive (හම්බවෙන්න තියෙන)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr>
+        <tr><td>Pending To Pay (දෙන්න තියෙන)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr>
         <tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
         <tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
         <tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
@@ -2179,6 +2351,7 @@
             settings: { ...defaultState.settings, ...(p.settings || {}) },
             cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
             cardPaymentLogs: normalizePaymentLogs(p),
+            iouLogs: Array.isArray(p.iouLogs) ? p.iouLogs : [],
             otLogs: p.otLogs || [],
             cardLogs: p.cardLogs || [],
             extraLogs: p.extraLogs || []
@@ -2226,6 +2399,7 @@
       document.getElementById("otDate").value = defDt;
       document.getElementById("cDate").value = info.cardStmtDate;
       document.getElementById("exDate").value = defDt;
+      document.getElementById("iouDate").value = defDt;
       onDateChange(); syncAttButtons(); toggleInstallmentBox(); toggleExtraFinanceBox();
       updateUndoRedoButtons(); openTab("ot"); renderAll();
     })();
