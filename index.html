@@ -2,7 +2,10 @@
 <html lang="en" data-mode="dark" data-theme="ocean">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" id="metaThemeColor" content="#070d19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" id="metaIosStatusBar" content="black-translucent" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -167,15 +170,17 @@
     }
 
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    html, body { max-width: 100%; overflow-x: hidden; }
+    html, body { max-width: 100%; overflow-x: hidden; background: var(--bg); }
     body {
       margin: 0; background: var(--bg); color: var(--text);
-      padding-bottom: 98px; transition: background-color 0.2s ease, color 0.2s ease;
+      padding-bottom: calc(98px + env(safe-area-inset-bottom));
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     header {
       background: var(--header-bg);
-      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
+      border-bottom: 1px solid var(--border);
       position: sticky; top: 0; z-index: 30; box-shadow: var(--shadow);
     }
     .top-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
@@ -211,10 +216,10 @@
     .bottom-nav-wrap {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
       padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-      background: color-mix(in srgb, var(--surface) 94%, transparent);
-      backdrop-filter: blur(12px);
+      background: var(--bg);
       border-top: 1px solid var(--border);
       box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.28);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
     }
     .bottom-tabs {
       max-width: 760px; margin: 0 auto;
@@ -486,8 +491,8 @@
         <p>Inc 10th (Att 1→30/31) • Sal 25th (OT 11→10) • Card Stmt 6th → Due 26th (20d)</p>
       </div>
       <div class="header-controls">
-        <button type="button" class="btn-sub" id="btnUndo" onclick="undoStep()" title="Undo (Max 5 steps)" disabled>Undo (0)</button>
-        <button type="button" class="btn-sub" id="btnRedo" onclick="redoStep()" title="Redo (Max 5 steps)" disabled>Redo (0)</button>
+        <button type="button" class="btn-sub" id="btnUndo" onclick="undoStep()" title="Undo latest edit (Max 5 steps)" disabled>Undo (0/5)</button>
+        <button type="button" class="btn-sub" id="btnRedo" onclick="redoStep()" title="Redo next edit (Max 5 steps)" disabled>Redo (0/5)</button>
         <button type="button" class="btn-mode" id="btnModeToggle" onclick="toggleColorMode()">Light Mode</button>
         <button type="button" class="btn-sub" onclick="jumpToTodayCycle()">Today Cycle</button>
         <input type="month" id="periodSelect" style="width:auto; height:34px; padding:4px 8px;" onchange="onCycleChange()" />
@@ -895,86 +900,7 @@
       </div>
     </section>
 
-    <!-- TAB 4: BALANCE (SUMMARY ONLY) -->
-    <section id="tab-summary" class="panel">
-      <div class="grid-4">
-        <div class="stat">
-          <div class="lbl">To Receive (Remaining)</div>
-          <div class="val pos" id="sumToReceive">Rs. 0.00</div>
-          <div class="sub-val" id="sumToReceiveSub">0 pending items</div>
-        </div>
-        <div class="stat">
-          <div class="lbl">To Pay (Remaining)</div>
-          <div class="val neg" id="sumToPay">Rs. 0.00</div>
-          <div class="sub-val" id="sumToPaySub">0 pending items</div>
-        </div>
-        <div class="stat">
-          <div class="lbl">Net Salary (10th + 25th)</div>
-          <div class="val pos" id="sumSalNet">Rs. 0.00</div>
-          <div class="sub-val">10th Inc • 25th Main+OT</div>
-        </div>
-        <div class="stat">
-          <div class="lbl">Final Remaining Balance</div>
-          <div class="val" id="sumFinalBal">Rs. 0.00</div>
-          <div class="sub-val" id="sumFinalBalSub">Includes remaining IOU</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head-row">
-          <div>
-            <h3>Receivables & Payables Summary</h3>
-            <div class="sub-pill" id="lblIouOverviewDesc">To Receive: Rs. 0.00 • To Pay: Rs. 0.00 • Net IOU: Rs. 0.00</div>
-          </div>
-          <button type="button" class="btn-sub" onclick="openTab('extra', document.getElementById('btn-extra'))">Record in Extra Tab →</button>
-        </div>
-        <table class="kv-table" id="iouSummaryTable"></table>
-      </div>
-
-      <div class="card">
-        <div class="card-head-row">
-          <h3>Cycle, Leave, Card Settlement & Extra Breakdown</h3>
-          <select id="sumCardPaySource" style="width:auto; height:34px; font-size:0.76rem;" onchange="changeCardPaySource()">
-            <option value="salary">Pay Source: From Salary</option>
-            <option value="outside">Pay Source: Outside / Extra Cash</option>
-          </select>
-        </div>
-        <table class="kv-table" id="linkedBreakdownTable"></table>
-      </div>
-
-      <div class="card">
-        <div class="card-head-row">
-          <h3>All Unpaid Finance & Koko Installments (Upcoming & Overdue)</h3>
-          <span class="sub-pill" id="lblAllUnpaidFinTotal">Total Unpaid: Rs. 0.00</span>
-        </div>
-        <div class="table-wrap">
-          <table style="min-width:620px;">
-            <thead>
-              <tr>
-                <th>Due Date</th>
-                <th>Description</th>
-                <th>Status</th>
-                <th class="right">Amount (Rs.)</th>
-                <th class="right">Action</th>
-              </tr>
-            </thead>
-            <tbody id="sumUnpaidFinBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>Backup & Cycle Controls</h3>
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <button type="button" class="btn-sub" onclick="exportBackup()">Export JSON Backup</button>
-          <button type="button" class="btn-sub" onclick="document.getElementById('impInput').click()">Import Backup</button>
-          <input type="file" id="impInput" accept=".json" style="display:none" onchange="importBackup(event)" />
-          <button type="button" class="btn-sub" onclick="clearCurrentCycle()">Clear Selected Cycle</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 5: EXTRA INC, EXP & IOU RECORDS -->
+    <!-- TAB 4: EXTRA INC, EXP & IOU RECORDS (SWAPPED WITH BALANCE) -->
     <section id="tab-extra" class="panel">
       <div class="grid-3">
         <div class="stat">
@@ -1042,7 +968,6 @@
           </table>
         </div>
 
-        <!-- SELECTED RECORD PARTIAL PAYMENT / HISTORY PANEL -->
         <div id="iouLedgerPanel" class="iou-ledger-panel">
           <div class="iou-ledger-head">
             <div>
@@ -1184,6 +1109,85 @@
       </div>
     </section>
 
+    <!-- TAB 5: BALANCE (SUMMARY ONLY - SWAPPED WITH EXTRA) -->
+    <section id="tab-summary" class="panel">
+      <div class="grid-4">
+        <div class="stat">
+          <div class="lbl">To Receive (Remaining)</div>
+          <div class="val pos" id="sumToReceive">Rs. 0.00</div>
+          <div class="sub-val" id="sumToReceiveSub">0 pending items</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">To Pay (Remaining)</div>
+          <div class="val neg" id="sumToPay">Rs. 0.00</div>
+          <div class="sub-val" id="sumToPaySub">0 pending items</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">Net Salary (10th + 25th)</div>
+          <div class="val pos" id="sumSalNet">Rs. 0.00</div>
+          <div class="sub-val">10th Inc • 25th Main+OT</div>
+        </div>
+        <div class="stat">
+          <div class="lbl">Final Remaining Balance</div>
+          <div class="val" id="sumFinalBal">Rs. 0.00</div>
+          <div class="sub-val" id="sumFinalBalSub">Includes remaining IOU</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <div>
+            <h3>Receivables & Payables Summary</h3>
+            <div class="sub-pill" id="lblIouOverviewDesc">To Receive: Rs. 0.00 • To Pay: Rs. 0.00 • Net IOU: Rs. 0.00</div>
+          </div>
+          <button type="button" class="btn-sub" onclick="openTab('extra', document.getElementById('btn-extra'))">Record in Extra Tab →</button>
+        </div>
+        <table class="kv-table" id="iouSummaryTable"></table>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <h3>Cycle, Leave, Card Settlement & Extra Breakdown</h3>
+          <select id="sumCardPaySource" style="width:auto; height:34px; font-size:0.76rem;" onchange="changeCardPaySource()">
+            <option value="salary">Pay Source: From Salary</option>
+            <option value="outside">Pay Source: Outside / Extra Cash</option>
+          </select>
+        </div>
+        <table class="kv-table" id="linkedBreakdownTable"></table>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <h3>All Unpaid Finance & Koko Installments (Upcoming & Overdue)</h3>
+          <span class="sub-pill" id="lblAllUnpaidFinTotal">Total Unpaid: Rs. 0.00</span>
+        </div>
+        <div class="table-wrap">
+          <table style="min-width:620px;">
+            <thead>
+              <tr>
+                <th>Due Date</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th class="right">Amount (Rs.)</th>
+                <th class="right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="sumUnpaidFinBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Backup & Cycle Controls</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn-sub" onclick="exportBackup()">Export JSON Backup</button>
+          <button type="button" class="btn-sub" onclick="document.getElementById('impInput').click()">Import Backup</button>
+          <input type="file" id="impInput" accept=".json" style="display:none" onchange="importBackup(event)" />
+          <button type="button" class="btn-sub" onclick="clearCurrentCycle()">Clear Selected Cycle</button>
+        </div>
+      </div>
+    </section>
+
     <!-- TAB 6: SETTINGS (THEMES & DARK/LIGHT MODE) -->
     <section id="tab-settings" class="panel">
       <div class="card">
@@ -1242,14 +1246,6 @@
         </span>
         <span class="b-tab-lbl">Card</span>
       </button>
-      <button type="button" class="b-tab-btn" id="btn-summary" onclick="openTab('summary', this)" title="Balance">
-        <span class="b-icon-bubble" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-          </svg>
-        </span>
-        <span class="b-tab-lbl">Balance</span>
-      </button>
       <button type="button" class="b-tab-btn" id="btn-extra" onclick="openTab('extra', this)" title="Extra Inc & Exp">
         <span class="b-icon-bubble" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1257,6 +1253,14 @@
           </svg>
         </span>
         <span class="b-tab-lbl">Extra</span>
+      </button>
+      <button type="button" class="b-tab-btn" id="btn-summary" onclick="openTab('summary', this)" title="Balance">
+        <span class="b-icon-bubble" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+          </svg>
+        </span>
+        <span class="b-tab-lbl">Balance</span>
       </button>
       <button type="button" class="b-tab-btn" id="btn-settings" onclick="openTab('settings', this)" title="Settings">
         <span class="b-icon-bubble" aria-hidden="true">
@@ -1283,12 +1287,17 @@
       "salary_card_inst_limit_v5",
       "salary_card_inst_limit_v4"
     ];
-    const TAB_ORDER = ["ot", "data", "card", "summary", "extra", "settings"];
+    const TAB_ORDER = ["ot", "data", "card", "extra", "summary", "settings"];
     const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const OT_START_DEC = 16.5;
     const SAT_DBL_START_DEC = 13.5;
     const SAT_TRP_START_DEC = 17.0;
     const MAX_UNDO_STEPS = 5;
+
+    const THEME_META_COLORS = {
+      dark: { ocean: "#070d19", emerald: "#06120e", purple: "#0d0818", amber: "#120d06" },
+      light: { ocean: "#f1f5f9", emerald: "#f0fdf4", purple: "#f8f5ff", amber: "#fffbeb" }
+    };
 
     let memoryBackup = null;
     let activeTabId = "ot";
@@ -1296,8 +1305,10 @@
     let selectedIouId = null;
     let undoStack = [];
     let redoStack = [];
+    let lastRecordedFingerprint = null;
 
     function cloneObj(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function stateFingerprint(obj) { return JSON.stringify(obj); }
     function pad2(n) { return String(n).padStart(2, "0"); }
     function fmtIso(y, m, d) {
       const dt = new Date(y, m - 1, d);
@@ -1311,21 +1322,16 @@
     function getCycleInfo(ym) {
       const parts = (ym || dateToSalaryCycle(getTodayIso(), "2026-12")).split("-").map(Number);
       const y = parts[0], m = parts[1];
-
       const salStart = fmtIso(y, m - 1, 11);
       const salEnd = fmtIso(y, m, 10);
-
       const attStart = fmtIso(y, m, 1);
       const attEnd = fmtIso(y, m + 1, 0);
-
       const incPayDate = fmtIso(y, m, 10);
       const mainPayDate = fmtIso(y, m, 25);
-
       const cardStart = fmtIso(y, m - 1, 6);
       const cardEnd = fmtIso(y, m, 6);
       const cardStmtDate = cardEnd;
       const cardDueDate = fmtIso(y, m, 26);
-
       const dates = [];
       const cur = new Date(y, m - 2, 11);
       const endObj = new Date(y, m - 1, 10);
@@ -1333,15 +1339,7 @@
         dates.push(fmtIso(cur.getFullYear(), cur.getMonth() + 1, cur.getDate()));
         cur.setDate(cur.getDate() + 1);
       }
-
-      return {
-        ym: `${y}-${pad2(m)}`,
-        salStart, salEnd,
-        attStart, attEnd,
-        incPayDate, mainPayDate,
-        cardStart, cardEnd, cardStmtDate, cardDueDate,
-        dates
-      };
+      return { ym: `${y}-${pad2(m)}`, salStart, salEnd, attStart, attEnd, incPayDate, mainPayDate, cardStart, cardEnd, cardStmtDate, cardDueDate, dates };
     }
 
     function dateToSalaryCycle(dateStr, fallbackYm) {
@@ -1374,33 +1372,42 @@
     function updateUndoRedoButtons() {
       const uBtn = document.getElementById("btnUndo");
       const rBtn = document.getElementById("btnRedo");
-      if (uBtn) { uBtn.disabled = undoStack.length === 0; uBtn.textContent = `Undo (${undoStack.length})`; }
-      if (rBtn) { rBtn.disabled = redoStack.length === 0; rBtn.textContent = `Redo (${redoStack.length})`; }
+      if (uBtn) { uBtn.disabled = undoStack.length === 0; uBtn.textContent = `Undo (${undoStack.length}/${MAX_UNDO_STEPS})`; }
+      if (rBtn) { rBtn.disabled = redoStack.length === 0; rBtn.textContent = `Redo (${redoStack.length}/${MAX_UNDO_STEPS})`; }
     }
 
     function pushUndoSnapshot(prevSnapshot) {
+      if (!prevSnapshot) return;
+      const prevFp = stateFingerprint(prevSnapshot);
+      const currFp = stateFingerprint(state);
+      if (prevFp === currFp) return;
+      const topFp = undoStack.length > 0 ? stateFingerprint(undoStack[undoStack.length - 1]) : null;
+      if (topFp === prevFp) return;
       undoStack.push(cloneObj(prevSnapshot));
-      if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+      while (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
       redoStack = [];
+      lastRecordedFingerprint = currFp;
       updateUndoRedoButtons();
     }
 
     function undoStep() {
-      if (undoStack.length === 0) return showStatus("Nothing to undo (max 5 steps)");
+      if (undoStack.length === 0) return showStatus("Nothing to undo");
       redoStack.push(cloneObj(state));
-      if (redoStack.length > MAX_UNDO_STEPS) redoStack.shift();
-      state = redoStack.pop();
+      while (redoStack.length > MAX_UNDO_STEPS) redoStack.shift();
+      state = cloneObj(undoStack.pop());
+      lastRecordedFingerprint = stateFingerprint(state);
       persistStateOnly(); applyAppearance(); renderAll(); updateUndoRedoButtons();
-      showStatus(`Undid step (${undoStack.length} undo left)`);
+      showStatus(`Undid latest edit (${undoStack.length} undo left)`);
     }
 
     function redoStep() {
-      if (redoStack.length === 0) return showStatus("Nothing to redo (max 5 steps)");
+      if (redoStack.length === 0) return showStatus("Nothing to redo");
       undoStack.push(cloneObj(state));
-      if (undoStack.length > MAX_UNDO_STEPS) redoStack.shift();
-      state = redoStack.pop();
+      while (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+      state = cloneObj(redoStack.pop());
+      lastRecordedFingerprint = stateFingerprint(state);
       persistStateOnly(); applyAppearance(); renderAll(); updateUndoRedoButtons();
-      showStatus(`Redid step (${redoStack.length} redo left)`);
+      showStatus(`Redid 1 edit (${redoStack.length} redo left)`);
     }
 
     function applyAppearance() {
@@ -1409,6 +1416,13 @@
       const theme = validThemes.includes(state.settings.themePreset) ? state.settings.themePreset : "ocean";
       document.documentElement.setAttribute("data-mode", mode);
       document.documentElement.setAttribute("data-theme", theme);
+
+      const metaColor = (THEME_META_COLORS[mode] && THEME_META_COLORS[mode][theme]) || "#070d19";
+      const metaEl = document.getElementById("metaThemeColor");
+      if (metaEl) metaEl.setAttribute("content", metaColor);
+      const iosEl = document.getElementById("metaIosStatusBar");
+      if (iosEl) iosEl.setAttribute("content", mode === "light" ? "default" : "black-translucent");
+
       const hdrBtn = document.getElementById("btnModeToggle");
       const cardBtn = document.getElementById("btnCardModeSwitch");
       if (hdrBtn) hdrBtn.textContent = mode === "dark" ? "Light Mode" : "Dark Mode";
@@ -1438,12 +1452,7 @@
         : (document.getElementById("cfgCardPaySource")?.value || "salary");
       const prev = cloneObj(state);
       state.settings.cardPaySource = val === "outside" ? "outside" : "salary";
-      saveState(
-        state.settings.cardPaySource === "salary"
-          ? "Card payment source: From Salary"
-          : "Card payment source: Outside / Extra Cash",
-        prev
-      );
+      saveState(state.settings.cardPaySource === "salary" ? "Card payment source: From Salary" : "Card payment source: Outside / Extra Cash", prev);
     }
 
     function syncAttButtons() {
@@ -1463,10 +1472,8 @@
       const instBox = document.getElementById("instBox");
       const kokoBox = document.getElementById("cKokoBox");
       const lblAmt = document.getElementById("lblAmtInput");
-
       instBox.classList.remove("show");
       kokoBox.classList.remove("show");
-
       if (cat === "Installment") {
         instBox.classList.add("show");
         lblAmt.firstChild.textContent = document.getElementById("cAmtMode").value === "total" ? "Total Plan Amount (Rs.)" : "Monthly Installment (Rs.)";
@@ -1487,8 +1494,7 @@
       const mode = document.getElementById("cAmtMode").value;
       const amt = parseFloat(document.getElementById("cAmt").value) || 0;
       const perMonth = mode === "total" ? (amt / months) : amt;
-      document.getElementById("cInstPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Paid: ${paid}m • Rem: ${months - paid}m (Rs. ${fmt(perMonth * (months - paid))})`;
+      document.getElementById("cInstPreview").value = `Mo: Rs. ${fmt(perMonth)} • Paid: ${paid}m • Rem: ${months - paid}m (Rs. ${fmt(perMonth * (months - paid))})`;
     }
 
     function updateCardKokoPreview() {
@@ -1496,8 +1502,7 @@
       const mode = document.getElementById("cKokoAmtMode").value;
       const amt = parseFloat(document.getElementById("cAmt").value) || 0;
       const perPart = mode === "total" ? (amt / 3) : amt;
-      document.getElementById("cKokoPreview").value =
-        `1/3 (Paid): Rs. ${fmt(perPart)} • 2/3 & 3/3 (Next 6th Cycles): Rs. ${fmt(perPart * 2)} (Total: Rs. ${fmt(perPart * 3)})`;
+      document.getElementById("cKokoPreview").value = `1/3 (Paid): Rs. ${fmt(perPart)} • 2/3 & 3/3 (Next 6th Cycles): Rs. ${fmt(perPart * 2)} (Total: Rs. ${fmt(perPart * 3)})`;
     }
 
     function toggleExtraFinanceBox() {
@@ -1505,10 +1510,8 @@
       const finBox = document.getElementById("exFinBox");
       const kokoBox = document.getElementById("exKokoBox");
       const lblAmt = document.getElementById("lblExAmtInput");
-
       finBox.classList.remove("show");
       kokoBox.classList.remove("show");
-
       if (type === "finance") {
         finBox.classList.add("show");
         lblAmt.firstChild.textContent = document.getElementById("exAmtMode").value === "total" ? "Total Finance Amount (Rs.)" : "Monthly Finance Installment (Rs.)";
@@ -1529,8 +1532,7 @@
       const mode = document.getElementById("exAmtMode").value;
       const amt = parseFloat(document.getElementById("exAmt").value) || 0;
       const perMonth = mode === "total" ? (amt / months) : amt;
-      document.getElementById("exFinPreview").value =
-        `Mo: Rs. ${fmt(perMonth)} • Paid: ${paid}m • Rem: ${months - paid}m (Rs. ${fmt(perMonth * (months - paid))})`;
+      document.getElementById("exFinPreview").value = `Mo: Rs. ${fmt(perMonth)} • Paid: ${paid}m • Rem: ${months - paid}m (Rs. ${fmt(perMonth * (months - paid))})`;
     }
 
     function updateExtraKokoPreview() {
@@ -1538,8 +1540,7 @@
       const mode = document.getElementById("exKokoAmtMode").value;
       const amt = parseFloat(document.getElementById("exAmt").value) || 0;
       const perPart = mode === "total" ? (amt / 3) : amt;
-      document.getElementById("exKokoPreview").value =
-        `Part 1 (Paid): Rs. ${fmt(perPart)} • Part 2 & 3 (Rem): Rs. ${fmt(perPart * 2)} (Total: Rs. ${fmt(perPart * 3)})`;
+      document.getElementById("exKokoPreview").value = `Part 1 (Paid): Rs. ${fmt(perPart)} • Part 2 & 3 (Rem): Rs. ${fmt(perPart * 2)} (Total: Rs. ${fmt(perPart * 3)})`;
     }
 
     function onDateChange() {
@@ -1565,13 +1566,9 @@
         cardLimit: 0, basic: 30000, allow: 12000, incentive: 10000, meal: 400,
         stamp: 25, late: 700, joinDate: "", accrualMode: "fixed_full",
         annualLeave: 14, priorTakenLeave: 0, leaveIncCut: 1500, noPayThreshold: 1.5,
-        cardPaySource: "salary",
-        colorMode: "dark", themePreset: "ocean"
+        cardPaySource: "salary", colorMode: "dark", themePreset: "ocean"
       },
-      cardPayments: {},
-      cardPaymentLogs: [],
-      iouLogs: [],
-      otLogs: [], cardLogs: [], extraLogs: []
+      cardPayments: {}, cardPaymentLogs: [], iouLogs: [], otLogs: [], cardLogs: [], extraLogs: []
     };
 
     function normalizePaymentLogs(parsed) {
@@ -1596,12 +1593,7 @@
           payments.push({ id: `mig_${item.id}`, date: item.date || getTodayIso(), note: "Marked settled", amount: orig });
         }
         const remaining = Math.max(0, Number((orig - paidSum).toFixed(2)));
-        return {
-          ...item,
-          amount: orig,
-          payments,
-          settled: remaining <= 0 && orig > 0
-        };
+        return { ...item, amount: orig, payments, settled: remaining <= 0 && orig > 0 };
       });
     }
 
@@ -1641,21 +1633,15 @@
       if (msg) showStatus(msg);
     }
 
-    // ---- RECEIVABLES & PAYABLES (IOU WITH PARTIAL PAYMENTS) ----
     function getIouMetrics(item) {
       const orig = Number(item.amount) || 0;
       const payments = Array.isArray(item.payments) ? item.payments : [];
       const paid = payments.reduce((s, p) => s + Math.max(0, Number(p.amount) || 0), 0);
       const remaining = Math.max(0, Number((orig - paid).toFixed(2)));
-      const settled = remaining <= 0 && orig > 0;
-      return { orig, paid, remaining, settled, payments };
+      return { orig, paid, remaining, settled: remaining <= 0 && orig > 0, payments };
     }
 
-    function setIouFilter(mode) {
-      iouFilterMode = mode;
-      renderAll();
-    }
-
+    function setIouFilter(mode) { iouFilterMode = mode; renderAll(); }
     function openIouLedger(id) {
       const item = (state.iouLogs || []).find(x => String(x.id) === String(id));
       if (!item) return;
@@ -1665,11 +1651,7 @@
       renderAll();
       document.getElementById("iouLedgerPanel")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-
-    function closeIouLedger() {
-      selectedIouId = null;
-      renderAll();
-    }
+    function closeIouLedger() { selectedIouId = null; renderAll(); }
 
     function addIouRow() {
       const dir = document.getElementById("iouDir").value === "pay" ? "pay" : "receive";
@@ -1680,18 +1662,9 @@
       const prev = cloneObj(state);
       if (!Array.isArray(state.iouLogs)) state.iouLogs = [];
       const newId = Date.now();
-      state.iouLogs.push({
-        id: newId,
-        dir,
-        date,
-        desc,
-        amount: Number(amt.toFixed(2)),
-        payments: [],
-        settled: false
-      });
+      state.iouLogs.push({ id: newId, dir, date, desc, amount: Number(amt.toFixed(2)), payments: [], settled: false });
       selectedIouId = newId;
-      document.getElementById("iouDesc").value = "";
-      document.getElementById("iouAmt").value = "";
+      document.getElementById("iouDesc").value = ""; document.getElementById("iouAmt").value = "";
       saveState(dir === "receive" ? `Added To Receive: "${desc}"` : `Added To Pay: "${desc}"`, prev);
     }
 
@@ -1708,21 +1681,11 @@
       const applied = Math.min(rawAmt, m.remaining);
       const prev = cloneObj(state);
       if (!Array.isArray(item.payments)) item.payments = [];
-      item.payments.push({
-        id: Date.now(),
-        date: dateEl.value || getTodayIso(),
-        note: rawAmt > m.remaining ? `Capped from Rs. ${fmt(rawAmt)}` : (item.dir === "receive" ? "Partial receipt" : "Partial payment"),
-        amount: Number(applied.toFixed(2))
-      });
+      item.payments.push({ id: Date.now(), date: dateEl.value || getTodayIso(), note: rawAmt > m.remaining ? `Capped from Rs. ${fmt(rawAmt)}` : (item.dir === "receive" ? "Partial receipt" : "Partial payment"), amount: Number(applied.toFixed(2)) });
       const after = getIouMetrics(item);
       item.settled = after.remaining <= 0;
       amtEl.value = "";
-      saveState(
-        item.dir === "receive"
-          ? `Recorded Rs. ${fmt(applied)} received for "${item.desc}" (Rem: Rs. ${fmt(after.remaining)})`
-          : `Recorded Rs. ${fmt(applied)} paid for "${item.desc}" (Rem: Rs. ${fmt(after.remaining)})`,
-        prev
-      );
+      saveState(`Recorded Rs. ${fmt(applied)} for "${item.desc}"`, prev);
     }
 
     function settleSelectedIouFull() {
@@ -1733,12 +1696,7 @@
       if (m.remaining <= 0) return showStatus("Record is already settled");
       const prev = cloneObj(state);
       if (!Array.isArray(item.payments)) item.payments = [];
-      item.payments.push({
-        id: Date.now(),
-        date: document.getElementById("iouPayDate")?.value || getTodayIso(),
-        note: "Full remaining settlement",
-        amount: Number(m.remaining.toFixed(2))
-      });
+      item.payments.push({ id: Date.now(), date: document.getElementById("iouPayDate")?.value || getTodayIso(), note: "Full remaining settlement", amount: Number(m.remaining.toFixed(2)) });
       item.settled = true;
       document.getElementById("iouPayAmt").value = "";
       saveState(`Settled remaining Rs. ${fmt(m.remaining)} for "${item.desc}"`, prev);
@@ -1762,18 +1720,13 @@
       const prev = cloneObj(state);
       if (!m.settled) {
         if (!Array.isArray(item.payments)) item.payments = [];
-        item.payments.push({
-          id: Date.now(),
-          date: getTodayIso(),
-          note: "Marked settled in full",
-          amount: Number(m.remaining.toFixed(2))
-        });
+        item.payments.push({ id: Date.now(), date: getTodayIso(), note: "Marked settled in full", amount: Number(m.remaining.toFixed(2)) });
         item.settled = true;
-        saveState(item.dir === "receive" ? `Marked "${item.desc}" as Received` : `Marked "${item.desc}" as Paid`, prev);
+        saveState(`Marked "${item.desc}" as settled`, prev);
       } else {
         item.payments = [];
         item.settled = false;
-        saveState(`Reopened "${item.desc}" (Rs. ${fmt(m.orig)} remaining)`, prev);
+        saveState(`Reopened "${item.desc}"`, prev);
       }
     }
 
@@ -1788,30 +1741,15 @@
 
     function computeIouStats() {
       const list = Array.isArray(state.iouLogs) ? state.iouLogs : [];
-      let pendingReceiveCount = 0;
-      let pendingPayCount = 0;
-      let totalReceive = 0;
-      let totalPay = 0;
+      let pendingReceiveCount = 0, pendingPayCount = 0, totalReceive = 0, totalPay = 0;
       list.forEach(item => {
         const m = getIouMetrics(item);
         if (m.remaining > 0) {
-          if (item.dir === "receive") {
-            pendingReceiveCount += 1;
-            totalReceive += m.remaining;
-          } else {
-            pendingPayCount += 1;
-            totalPay += m.remaining;
-          }
+          if (item.dir === "receive") { pendingReceiveCount += 1; totalReceive += m.remaining; }
+          else { pendingPayCount += 1; totalPay += m.remaining; }
         }
       });
-      return {
-        list,
-        pendingReceiveCount,
-        pendingPayCount,
-        totalReceive,
-        totalPay,
-        netIou: totalReceive - totalPay
-      };
+      return { list, pendingReceiveCount, pendingPayCount, totalReceive, totalPay, netIou: totalReceive - totalPay };
     }
 
     function updateCardLimit() {
@@ -1822,10 +1760,7 @@
     }
 
     function getCyclePaymentLogs(ym) {
-      return (state.cardPaymentLogs || [])
-        .filter(p => p.cycle === ym)
-        .slice()
-        .sort((a, b) => (a.date || "").localeCompare(b.date || "") || String(a.id).localeCompare(String(b.id)));
+      return (state.cardPaymentLogs || []).filter(p => p.cycle === ym).slice().sort((a, b) => (a.date || "").localeCompare(b.date || "") || String(a.id).localeCompare(String(b.id)));
     }
 
     function getCycleCardTotals(ym) {
@@ -1833,8 +1768,7 @@
       const statementTotal = rows.reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const payLogs = getCyclePaymentLogs(ym);
       const paid = payLogs.reduce((s, p) => s + Math.max(0, Number(p.amount) || 0), 0);
-      const remainingDue = Math.max(0, statementTotal - paid);
-      return { rows, payLogs, statementTotal, paid, remainingDue };
+      return { rows, payLogs, statementTotal, paid, remainingDue: Math.max(0, statementTotal - paid) };
     }
 
     function addPartialCardPayment() {
@@ -1842,21 +1776,13 @@
       const inputEl = document.getElementById("stmtAddPayInput");
       const rawAmt = parseFloat(inputEl.value) || 0;
       if (rawAmt <= 0) return showStatus("Enter a payment amount greater than 0");
-
       const { statementTotal, paid } = getCycleCardTotals(ym);
       const remaining = Math.max(0, statementTotal - paid);
       if (remaining <= 0) return showStatus("Statement is already paid in full");
-
       const appliedAmt = Math.min(rawAmt, remaining);
       const prev = cloneObj(state);
       if (!Array.isArray(state.cardPaymentLogs)) state.cardPaymentLogs = [];
-      state.cardPaymentLogs.push({
-        id: Date.now(),
-        cycle: ym,
-        date: getTodayIso(),
-        note: rawAmt > remaining ? `Capped from Rs. ${fmt(rawAmt)}` : "Partial / installment payment",
-        amount: Number(appliedAmt.toFixed(2))
-      });
+      state.cardPaymentLogs.push({ id: Date.now(), cycle: ym, date: getTodayIso(), note: rawAmt > remaining ? `Capped from Rs. ${fmt(rawAmt)}` : "Partial / installment payment", amount: Number(appliedAmt.toFixed(2)) });
       inputEl.value = "";
       saveState(`Added Rs. ${fmt(appliedAmt)} payment for ${ym}`, prev);
     }
@@ -1875,13 +1801,7 @@
       if (remainingDue <= 0) return showStatus("Statement already paid in full");
       const prev = cloneObj(state);
       if (!Array.isArray(state.cardPaymentLogs)) state.cardPaymentLogs = [];
-      state.cardPaymentLogs.push({
-        id: Date.now(),
-        cycle: ym,
-        date: getTodayIso(),
-        note: "Full remaining settlement",
-        amount: Number(remainingDue.toFixed(2))
-      });
+      state.cardPaymentLogs.push({ id: Date.now(), cycle: ym, date: getTodayIso(), note: "Full remaining settlement", amount: Number(remainingDue.toFixed(2)) });
       document.getElementById("stmtAddPayInput").value = "";
       saveState(`Settled remaining Rs. ${fmt(remainingDue)} for ${ym}`, prev);
     }
@@ -1935,18 +1855,15 @@
       const isMerc = row.dayMode === "mercantile";
       const isSat = !isMerc && (row.dayMode === "sat" ? true : (row.dayMode === "weekday" ? false : dayIdx === 6));
       const leaveEq = attType === "leave" ? 1 : (attType === "half" ? 0.5 : 0);
-
       if (attType === "leave" || !row.inTime || !row.outTime) {
         return { dayName: DAYS[dayIdx], isSat, isMerc, attType, leaveEq, totalH: 0, norm: 0, dbl: 0, trp: 0, meal: 0, dw: 0, totalRs: 0 };
       }
-
       const [h1, m1] = row.inTime.split(":").map(Number);
       const [h2, m2] = row.outTime.split(":").map(Number);
       const inDec = h1 + (m1 || 0) / 60;
       let outDec = h2 + (m2 || 0) / 60;
       if (outDec < inDec) outDec += 24;
       const diffH = outDec - inDec;
-
       let norm = 0, dbl = 0, trp = 0, meal = 0, dw = 0;
       if (attType === "half" && !isMerc && !isSat) {
         norm = Math.max(0, Math.round(Math.max(0, outDec - OT_START_DEC) * 100) / 100);
@@ -1963,9 +1880,7 @@
         norm = Math.max(0, Math.round((diffH - 9) * 100) / 100);
         meal = norm > 3.9 ? Number(state.settings.meal) : 0;
       }
-
-      const totalRs = meal + dw + (norm * rates.norm) + (dbl * rates.dbl) + (trp * rates.trp);
-      return { dayName: DAYS[dayIdx], isSat, isMerc, attType, leaveEq, totalH: norm + dbl + trp, norm, dbl, trp, meal, dw, totalRs };
+      return { dayName: DAYS[dayIdx], isSat, isMerc, attType, leaveEq, totalH: norm + dbl + trp, norm, dbl, trp, meal, dw, totalRs: meal + dw + (norm * rates.norm) + (dbl * rates.dbl) + (trp * rates.trp) };
     }
 
     function computeCalendarMonthLeaveImpact(calYm) {
@@ -1981,8 +1896,7 @@
       const rates = getRates();
       const excessEq = totalLeaveEq > threshold ? Number((totalLeaveEq - threshold).toFixed(4)) : 0;
       const noPayHours = Number((excessEq * 8).toFixed(2));
-      const noPayAmount = noPayHours * rates.hourBase;
-      return { calYm, leaveCount, halfDayCount, totalLeaveEq, incentiveDeduction, noPayHours, noPayAmount };
+      return { calYm, leaveCount, halfDayCount, totalLeaveEq, incentiveDeduction, noPayHours, noPayAmount: noPayHours * rates.hourBase };
     }
 
     function computeLeaveEntitlementStats() {
@@ -1991,9 +1905,7 @@
       const priorTaken = Number(state.settings.priorTakenLeave) || 0;
       const mode = state.settings.accrualMode || "fixed_full";
       const trackerUsed = state.otLogs.reduce((sum, r) => sum + calcOtRow(r).leaveEq, 0);
-
-      let earned = annualEnt;
-      let nextMilestoneText = `Fixed annual leave: ${annualEnt.toFixed(1)}`;
+      let earned = annualEnt, nextMilestoneText = `Fixed annual leave: ${annualEnt.toFixed(1)}`;
       if (mode === "fixed_full") {
         nextMilestoneText = joinStr ? `Joined ${joinStr} • Fixed: ${annualEnt.toFixed(1)}` : `Fixed: ${annualEnt.toFixed(1)}`;
       } else if (joinStr) {
@@ -2006,13 +1918,8 @@
           if (todayDt.getDate() < joinDt.getDate()) completedMonths -= 1;
           completedMonths = Math.max(0, completedMonths);
           const completedYears = Math.floor(completedMonths / 12);
-          if (mode === "anniversary") {
-            earned = completedYears * annualEnt;
-            nextMilestoneText = `Completed ${completedYears} yr(s) • Next: ${fmtIso(jy + completedYears + 1, jm, jd)}`;
-          } else {
-            earned = Number(((annualEnt / 12) * completedMonths).toFixed(2));
-            nextMilestoneText = `${completedMonths} mo(s) worked • Next: ${fmtIso(jy, jm + completedMonths + 1, jd)}`;
-          }
+          if (mode === "anniversary") { earned = completedYears * annualEnt; nextMilestoneText = `Completed ${completedYears} yr(s)`; }
+          else { earned = Number(((annualEnt / 12) * completedMonths).toFixed(2)); nextMilestoneText = `${completedMonths} mo(s) worked`; }
         } else { earned = 0; nextMilestoneText = `Starts on ${joinStr}`; }
       }
       const totalTaken = Number((priorTaken + trackerUsed).toFixed(2));
@@ -2035,21 +1942,12 @@
       saveState(`Saved ${attType.toUpperCase()} for ${date}`, prev);
     }
 
-    function deleteOtRow(id) {
-      const prev = cloneObj(state);
-      state.otLogs = state.otLogs.filter(x => x.id !== id);
-      saveState("Removed attendance row", prev);
-    }
-
+    function deleteOtRow(id) { const prev = cloneObj(state); state.otLogs = state.otLogs.filter(x => x.id !== id); saveState("Removed attendance row", prev); }
     function generateCycleDays() {
       const prev = cloneObj(state);
       const ym = document.getElementById("periodSelect").value;
       const { dates } = getCycleInfo(ym);
-      dates.forEach((dt, idx) => {
-        if (!state.otLogs.some(x => x.cycle === ym && x.date === dt)) {
-          state.otLogs.push({ id: Date.now() + idx, cycle: ym, date: dt, attType: "work", dayMode: "auto", inTime: "", outTime: "" });
-        }
-      });
+      dates.forEach((dt, idx) => { if (!state.otLogs.some(x => x.cycle === ym && x.date === dt)) state.otLogs.push({ id: Date.now() + idx, cycle: ym, date: dt, attType: "work", dayMode: "auto", inTime: "", outTime: "" }); });
       state.otLogs.sort((a, b) => a.date.localeCompare(b.date));
       saveState(`Generated ${dates.length} days for salary cycle ${ym}`, prev);
     }
@@ -2058,33 +1956,17 @@
       const rows = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) === ym);
       const rates = getRates();
       let sumH = 0, sumNorm = 0, sumDbl = 0, sumTrp = 0, sumMeal = 0, sumDw = 0, sumTotRs = 0, sumLeaveEq = 0;
-      const computedRows = rows.map(r => {
-        const c = calcOtRow(r);
-        sumH += c.totalH; sumNorm += c.norm; sumDbl += c.dbl; sumTrp += c.trp;
-        sumMeal += c.meal; sumDw += c.dw; sumTotRs += c.totalRs; sumLeaveEq += c.leaveEq;
-        return { row: r, c };
-      });
+      const computedRows = rows.map(r => { const c = calcOtRow(r); sumH += c.totalH; sumNorm += c.norm; sumDbl += c.dbl; sumTrp += c.trp; sumMeal += c.meal; sumDw += c.dw; sumTotRs += c.totalRs; sumLeaveEq += c.leaveEq; return { row: r, c }; });
       const leaveImpact = computeCalendarMonthLeaveImpact(ym);
       const otOnlyValue = (sumNorm * rates.norm) + (sumDbl * rates.dbl) + (sumTrp * rates.trp);
-      const basic = Number(state.settings.basic) || 0;
-      const rawIncentive = Number(state.settings.incentive) || 0;
+      const basic = Number(state.settings.basic) || 0, rawIncentive = Number(state.settings.incentive) || 0;
       const effectiveIncentive = Math.max(0, rawIncentive - leaveImpact.incentiveDeduction);
       const allow = Number(state.settings.allow) || 0;
       const grossTotal = basic + effectiveIncentive + otOnlyValue + allow + sumMeal + sumDw;
-      const stamp = Number(state.settings.stamp) || 0;
-      const late = Number(state.settings.late) || 0;
-      const epfEmp = basic * 0.08;
-      const noPayAmount = leaveImpact.noPayAmount;
+      const stamp = Number(state.settings.stamp) || 0, late = Number(state.settings.late) || 0, epfEmp = basic * 0.08, noPayAmount = leaveImpact.noPayAmount;
       const dedTotal = stamp + late + epfEmp + noPayAmount;
-      const bank10 = effectiveIncentive;
-      const bank25 = grossTotal - dedTotal - effectiveIncentive;
-      const netSalary = bank10 + bank25;
-      return {
-        computedRows, sumH, sumNorm, sumDbl, sumTrp, sumMeal, sumDw, sumTotRs, sumLeaveEq,
-        otOnlyValue, basic, rawIncentive, effectiveIncentive, allow, grossTotal,
-        stamp, late, epfEmp, noPayAmount, dedTotal, bank10, bank25, netSalary,
-        epfEmpr: basic * 0.12, etfEmpr: basic * 0.03, leaveImpact
-      };
+      const bank10 = effectiveIncentive, bank25 = grossTotal - dedTotal - effectiveIncentive;
+      return { computedRows, sumH, sumNorm, sumDbl, sumTrp, sumMeal, sumDw, sumTotRs, sumLeaveEq, otOnlyValue, basic, rawIncentive, effectiveIncentive, allow, grossTotal, stamp, late, epfEmp, noPayAmount, dedTotal, bank10, bank25, netSalary: bank10 + bank25, epfEmpr: basic * 0.12, etfEmpr: basic * 0.03, leaveImpact };
     }
 
     function computeCardLimitStats() {
@@ -2093,31 +1975,18 @@
       const allPaidTotal = (state.cardPaymentLogs || []).reduce((s, p) => s + Math.max(0, Number(p.amount) || 0), 0);
       const netHold = Math.max(0, allCardTotal - allPaidTotal);
       const rawAvailable = totalLimit - netHold;
-      return {
-        totalLimit,
-        allCardTotal,
-        allPaidTotal,
-        netHold,
-        availableLimit: Math.max(0, rawAvailable),
-        exceededAmount: rawAvailable < 0 ? Math.abs(rawAvailable) : 0
-      };
+      return { totalLimit, allCardTotal, allPaidTotal, netHold, availableLimit: Math.max(0, rawAvailable), exceededAmount: rawAvailable < 0 ? Math.abs(rawAvailable) : 0 };
     }
 
     function computeCycleExtra(ym) {
       const allExtra = state.extraLogs || [];
-      const rows = allExtra.filter(x =>
-        (x.type === "finance" || x.type === "koko")
-          ? dateToCalendarMonth(x.date, ym) === ym
-          : (x.cycle || dateToCalendarMonth(x.date, ym)) === ym
-      );
+      const rows = allExtra.filter(x => (x.type === "finance" || x.type === "koko") ? dateToCalendarMonth(x.date, ym) === ym : (x.cycle || dateToCalendarMonth(x.date, ym)) === ym);
       const extraIncome = rows.filter(x => x.type === "income").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const extraExpenseOnly = rows.filter(x => x.type === "expense").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cycleFinance = rows.filter(x => x.type === "finance").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cycleKoko = rows.filter(x => x.type === "koko").reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const extraOutflow = extraExpenseOnly + cycleFinance + cycleKoko;
       const allUnpaidFinance = allExtra.filter(x => (x.type === "finance" || x.type === "koko") && !x.paid).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-      const remainingFinanceAll = allUnpaidFinance.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      return { rows, extraIncome, extraExpenseOnly, cycleFinance, cycleKoko, extraOutflow, remainingFinanceAll, allUnpaidFinance };
+      return { rows, extraIncome, extraExpenseOnly, cycleFinance, cycleKoko, extraOutflow: extraExpenseOnly + cycleFinance + cycleKoko, remainingFinanceAll: allUnpaidFinance.reduce((s, x) => s + (Number(x.amount) || 0), 0), allUnpaidFinance };
     }
 
     function addExtraRow() {
@@ -2129,66 +1998,32 @@
       const amt = parseFloat(document.getElementById("exAmt").value) || 0;
       if (amt <= 0) return showStatus("Please enter an amount greater than 0");
       if (!Array.isArray(state.extraLogs)) state.extraLogs = [];
-
       if (type === "koko") {
-        const mode = document.getElementById("exKokoAmtMode").value;
-        const perPart = Number(((mode === "total" ? (amt / 3) : amt)).toFixed(2));
+        const perPart = Number(((document.getElementById("exKokoAmtMode").value === "total" ? (amt / 3) : amt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
-        for (let i = 0; i < 3; i++) {
-          const instDate = fmtIso(by, bm + i, bd);
-          state.extraLogs.push({
-            id: Date.now() + i,
-            cycle: dateToCalendarMonth(instDate, ym),
-            date: instDate,
-            type: "koko",
-            desc: `${desc} (Koko ${i + 1}/3)`,
-            amount: perPart,
-            paid: i === 0
-          });
-        }
+        for (let i = 0; i < 3; i++) { const instDate = fmtIso(by, bm + i, bd); state.extraLogs.push({ id: Date.now() + i, cycle: dateToCalendarMonth(instDate, ym), date: instDate, type: "koko", desc: `${desc} (Koko ${i + 1}/3)`, amount: perPart, paid: i === 0 }); }
         state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
         document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
-        updateExtraKokoPreview();
-        saveState(`Added Koko "${desc}" (1/3 Paid, 2/3 & 3/3 Unpaid)`, prev);
-        return;
+        saveState(`Added Koko "${desc}"`, prev); return;
       }
-
       if (type === "finance") {
         const months = Math.max(1, parseInt(document.getElementById("exMonths").value, 10) || 1);
         const paidMonths = Math.max(0, Math.min(months, parseInt(document.getElementById("exPaidMonths").value, 10) || 0));
-        const mode = document.getElementById("exAmtMode").value;
-        const perMonth = Number(((mode === "total" ? (amt / months) : amt)).toFixed(2));
+        const perMonth = Number(((document.getElementById("exAmtMode").value === "total" ? (amt / months) : amt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
-        for (let i = 0; i < months; i++) {
-          const instDate = fmtIso(by, bm + i, bd);
-          state.extraLogs.push({ id: Date.now() + i, cycle: dateToCalendarMonth(instDate, ym), date: instDate, type: "finance", desc: `${desc} (${i + 1}/${months})`, amount: perMonth, paid: i < paidMonths });
-        }
+        for (let i = 0; i < months; i++) { const instDate = fmtIso(by, bm + i, bd); state.extraLogs.push({ id: Date.now() + i, cycle: dateToCalendarMonth(instDate, ym), date: instDate, type: "finance", desc: `${desc} (${i + 1}/${months})`, amount: perMonth, paid: i < paidMonths }); }
         state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
         document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
-        updateExtraFinPreview();
-        saveState(`Added ${months}-month finance "${desc}"`, prev);
-        return;
+        saveState(`Added ${months}-month finance "${desc}"`, prev); return;
       }
-
       state.extraLogs.push({ id: Date.now(), cycle: dateToCalendarMonth(baseDate, ym), date: baseDate, type, desc, amount: Number(amt.toFixed(2)), paid: false });
       state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
       document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
-      saveState(type === "income" ? `Added extra income "${desc}"` : `Added this-month expense "${desc}"`, prev);
+      saveState(`Saved "${desc}"`, prev);
     }
 
-    function toggleExtraPaid(id) {
-      const prev = cloneObj(state);
-      const item = (state.extraLogs || []).find(x => x.id === id);
-      if (!item) return;
-      item.paid = !item.paid;
-      saveState(item.paid ? `Marked "${item.desc}" as paid` : `Marked "${item.desc}" as unpaid`, prev);
-    }
-
-    function deleteExtraRow(id) {
-      const prev = cloneObj(state);
-      state.extraLogs = (state.extraLogs || []).filter(x => x.id !== id);
-      saveState("Removed extra entry", prev);
-    }
+    function toggleExtraPaid(id) { const prev = cloneObj(state); const item = (state.extraLogs || []).find(x => x.id === id); if (!item) return; item.paid = !item.paid; saveState(`Updated "${item.desc}"`, prev); }
+    function deleteExtraRow(id) { const prev = cloneObj(state); state.extraLogs = (state.extraLogs || []).filter(x => x.id !== id); saveState("Removed extra entry", prev); }
 
     function addCardRow() {
       const prev = cloneObj(state);
@@ -2199,68 +2034,38 @@
       const rawDesc = (document.getElementById("cDesc").value || category).trim();
       const rawAmt = parseFloat(document.getElementById("cAmt").value) || 0;
       if (rawAmt <= 0) return showStatus("Please enter an amount greater than 0");
-
       if (category === "Koko") {
-        const mode = document.getElementById("cKokoAmtMode").value;
-        const perPart = Number(((mode === "total" ? (rawAmt / 3) : rawAmt)).toFixed(2));
+        const perPart = Number(((document.getElementById("cKokoAmtMode").value === "total" ? (rawAmt / 3) : rawAmt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
-        for (let i = 0; i < 3; i++) {
-          const instDate = fmtIso(by, bm + i, bd);
-          const cycle = dateToCardCycle(instDate, ym);
-          state.cardLogs.push({
-            id: Date.now() + i,
-            cycle,
-            date: instDate,
-            desc: `${rawDesc} (Koko ${i + 1}/3)`,
-            category: "Koko",
-            amount: perPart,
-            settled: i === 0
-          });
-        }
+        for (let i = 0; i < 3; i++) { const instDate = fmtIso(by, bm + i, bd); state.cardLogs.push({ id: Date.now() + i, cycle: dateToCardCycle(instDate, ym), date: instDate, desc: `${rawDesc} (Koko ${i + 1}/3)`, category: "Koko", amount: perPart, settled: i === 0 }); }
         document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
-        updateCardKokoPreview();
-        saveState(`Added Koko card plan "${rawDesc}"`, prev);
-        return;
+        saveState(`Added Koko card plan "${rawDesc}"`, prev); return;
       }
-
       if (category === "Installment") {
         const months = Math.max(1, parseInt(document.getElementById("cMonths").value, 10) || 1);
         const paidMonths = Math.max(0, Math.min(months, parseInt(document.getElementById("cPaidMonths").value, 10) || 0));
-        const mode = document.getElementById("cAmtMode").value;
-        const perMonth = Number(((mode === "total" ? (rawAmt / months) : rawAmt)).toFixed(2));
+        const perMonth = Number(((document.getElementById("cAmtMode").value === "total" ? (rawAmt / months) : rawAmt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
-        for (let i = 0; i < months; i++) {
-          const instDate = fmtIso(by, bm + i, bd);
-          state.cardLogs.push({ id: Date.now() + i, cycle: dateToCardCycle(instDate, ym), date: instDate, desc: `${rawDesc} (${i + 1}/${months})`, category: "Installment", amount: perMonth, settled: i < paidMonths });
-        }
+        for (let i = 0; i < months; i++) { const instDate = fmtIso(by, bm + i, bd); state.cardLogs.push({ id: Date.now() + i, cycle: dateToCardCycle(instDate, ym), date: instDate, desc: `${rawDesc} (${i + 1}/${months})`, category: "Installment", amount: perMonth, settled: i < paidMonths }); }
         document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
-        updateInstPreview();
-        saveState(`Added ${months}-month card plan "${rawDesc}"`, prev);
-        return;
+        saveState(`Added ${months}-month card plan "${rawDesc}"`, prev); return;
       }
-
       state.cardLogs.push({ id: Date.now(), cycle: dateToCardCycle(baseDate, ym), date: baseDate, desc: rawDesc, category, amount: Number(rawAmt.toFixed(2)), settled: false });
       document.getElementById("cDesc").value = ""; document.getElementById("cAmt").value = "";
       saveState(`Added card expense "${rawDesc}"`, prev);
     }
 
-    function getInstallmentPlanBase(desc) {
-      const m = String(desc || "").match(/^(.*?)\s*\((?:Koko\s*)?\d+\/\d+\)\s*$/);
-      return m ? m[1].trim() : null;
-    }
-
+    function getInstallmentPlanBase(desc) { const m = String(desc || "").match(/^(.*?)\s*\((?:Koko\s*)?\d+\/\d+\)\s*$/); return m ? m[1].trim() : null; }
     function deleteCardRow(id) {
       const target = state.cardLogs.find(x => x.id === id);
       if (!target) return;
       const planBase = (target.category === "Installment" || target.category === "Koko") ? getInstallmentPlanBase(target.desc) : null;
       if (planBase) {
         const planItems = state.cardLogs.filter(x => (x.category === "Installment" || x.category === "Koko") && getInstallmentPlanBase(x.desc) === planBase);
-        if (planItems.length > 1) {
-          if (!window.confirm(`Delete ENTIRE plan "${planBase}" (${planItems.length} items)?`)) return;
+        if (planItems.length > 1 && window.confirm(`Delete ENTIRE plan "${planBase}" (${planItems.length} items)?`)) {
           const prev = cloneObj(state);
           state.cardLogs = state.cardLogs.filter(x => !((x.category === "Installment" || x.category === "Koko") && getInstallmentPlanBase(x.desc) === planBase));
-          saveState(`Deleted plan "${planBase}"`, prev);
-          return;
+          saveState(`Deleted plan "${planBase}"`, prev); return;
         }
       }
       const prev = cloneObj(state);
@@ -2269,12 +2074,7 @@
     }
 
     function fmt(n) { return Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-
-    function updateSwipeDots(id) {
-      const idx = TAB_ORDER.indexOf(id);
-      document.querySelectorAll("#swipeDots .swipe-dot").forEach((dot, i) => dot.classList.toggle("active", i === idx));
-    }
-
+    function updateSwipeDots(id) { const idx = TAB_ORDER.indexOf(id); document.querySelectorAll("#swipeDots .swipe-dot").forEach((dot, i) => dot.classList.toggle("active", i === idx)); }
     function openTab(id, btn) {
       if (!TAB_ORDER.includes(id)) return;
       activeTabId = id;
@@ -2298,8 +2098,7 @@
       container.addEventListener("touchend", (e) => {
         if (!tracking || !e.changedTouches || e.changedTouches.length !== 1) return;
         tracking = false;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
+        const dx = e.changedTouches[0].clientX - startX, dy = e.changedTouches[0].clientY - startY;
         if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.45) {
           const next = TAB_ORDER.indexOf(activeTabId) + (dx < 0 ? 1 : -1);
           if (next >= 0 && next < TAB_ORDER.length) openTab(TAB_ORDER[next]);
@@ -2338,7 +2137,6 @@
       const ym = document.getElementById("periodSelect").value || dateToSalaryCycle(getTodayIso(), "2026-12");
       const info = getCycleInfo(ym);
       const todayIso = getTodayIso();
-
       document.getElementById("lblDateRange").textContent = `${info.salStart} → ${info.salEnd}`;
       document.getElementById("lblAttendanceMonth").textContent = `Attendance (10th Inc): ${info.attStart} → ${info.attEnd}`;
       document.getElementById("lblPayoutDates").textContent = `10th Inc • 25th Main+OT (11→10)`;
@@ -2346,11 +2144,8 @@
       document.getElementById("lblCardListRange").textContent = `Stmt ${info.cardStmtDate} • Due ${info.cardDueDate}`;
       document.getElementById("lblCardExpRange").textContent = `${info.cardStart} → ${info.cardEnd}`;
       const isCardDueOverdue = todayIso > info.cardDueDate;
-      document.getElementById("lblCardDueInfo").textContent = isCardDueOverdue
-        ? `OVERDUE: Due ${info.cardDueDate} (25th Sal)`
-        : `Stmt ${info.cardStmtDate} → Due ${info.cardDueDate} (20d)`;
+      document.getElementById("lblCardDueInfo").textContent = isCardDueOverdue ? `OVERDUE: Due ${info.cardDueDate} (25th Sal)` : `Stmt ${info.cardStmtDate} → Due ${info.cardDueDate} (20d)`;
       document.querySelectorAll(".lbl-extra-cycle").forEach(el => { el.textContent = `${ym}`; });
-
       document.getElementById("cfgBasic").value = state.settings.basic;
       document.getElementById("cfgAllow").value = state.settings.allow;
       document.getElementById("cfgIncentive").value = state.settings.incentive;
@@ -2364,19 +2159,12 @@
       document.getElementById("cfgLeaveIncCut").value = state.settings.leaveIncCut;
       document.getElementById("cfgNoPayThreshold").value = state.settings.noPayThreshold;
       document.getElementById("cardLimitInput").value = state.settings.cardLimit || "";
-
       const paySource = state.settings.cardPaySource === "outside" ? "outside" : "salary";
-      const cfgPaySrcEl = document.getElementById("cfgCardPaySource");
-      const sumPaySrcEl = document.getElementById("sumCardPaySource");
-      if (cfgPaySrcEl) cfgPaySrcEl.value = paySource;
-      if (sumPaySrcEl) sumPaySrcEl.value = paySource;
-
+      if (document.getElementById("cfgCardPaySource")) document.getElementById("cfgCardPaySource").value = paySource;
+      if (document.getElementById("sumCardPaySource")) document.getElementById("sumCardPaySource").value = paySource;
       syncAttButtons(); previewRates(); updateInstPreview(); updateCardKokoPreview(); updateExtraFinPreview(); updateExtraKokoPreview();
 
-      const sal = computeCycleSalary(ym);
-      const lvStats = computeLeaveEntitlementStats();
-      const lvMonth = sal.leaveImpact;
-
+      const sal = computeCycleSalary(ym), lvStats = computeLeaveEntitlementStats(), lvMonth = sal.leaveImpact;
       document.getElementById("lblJoinAccrualInfo").textContent = lvStats.nextMilestoneText;
       document.getElementById("lvEarnedVal").textContent = lvStats.earned.toFixed(1);
       document.getElementById("lvEarnedSub").textContent = `Annual: ${Number(state.settings.annualLeave || 0).toFixed(1)}`;
@@ -2389,73 +2177,32 @@
       document.getElementById("lvMonthSub").textContent = `Inc Cut: Rs. ${fmt(lvMonth.incentiveDeduction)} • No-Pay: Rs. ${fmt(lvMonth.noPayAmount)}`;
 
       const otBody = document.getElementById("otBody");
-      otBody.innerHTML = "";
-      if (sal.computedRows.length === 0) {
-        otBody.innerHTML = `<tr><td colspan="13" style="color:var(--muted); text-align:center; padding:14px;">No records in ${info.salStart} → ${info.salEnd}.</td></tr>`;
-      } else {
-        sal.computedRows.forEach(({ row, c }) => {
-          const attBadge = c.attType === "leave" ? `<span class="badge-leave">LEAVE (1.0)</span>` : (c.attType === "half" ? `<span class="badge-half">HALF DAY (0.5)</span>` : `<span class="badge-work">WORK</span>`);
-          const ruleBadge = c.isMerc ? `<span class="badge-merc">3x</span>` : (c.isSat ? `<span class="badge-sat">Sat</span>` : `${c.dayName}`);
-          const rowCls = c.attType === "leave" ? "leave-row" : (c.attType === "half" ? "half-row" : (c.isMerc ? "merc-row" : (c.isSat ? "sat-row" : "")));
-          otBody.innerHTML += `<tr class="${rowCls}"><td>${row.date}</td><td>${attBadge} ${ruleBadge}</td><td>${row.inTime || "-"}</td><td>${row.outTime || "-"}</td><td class="right">${c.leaveEq.toFixed(1)}</td><td class="right">${c.totalH.toFixed(2)}</td><td class="right">${c.norm.toFixed(2)}</td><td class="right">${c.dbl.toFixed(2)}</td><td class="right">${c.trp.toFixed(2)}</td><td class="right">${fmt(c.meal)}</td><td class="right">${fmt(c.dw)}</td><td class="right">${fmt(c.totalRs)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteOtRow(${row.id})">Del</button></td></tr>`;
-        });
-      }
-
+      otBody.innerHTML = sal.computedRows.length === 0
+        ? `<tr><td colspan="13" style="color:var(--muted); text-align:center; padding:14px;">No records in ${info.salStart} → ${info.salEnd}.</td></tr>`
+        : sal.computedRows.map(({ row, c }) => {
+            const attBadge = c.attType === "leave" ? `<span class="badge-leave">LEAVE (1.0)</span>` : (c.attType === "half" ? `<span class="badge-half">HALF DAY (0.5)</span>` : `<span class="badge-work">WORK</span>`);
+            const ruleBadge = c.isMerc ? `<span class="badge-merc">3x</span>` : (c.isSat ? `<span class="badge-sat">Sat</span>` : `${c.dayName}`);
+            const rowCls = c.attType === "leave" ? "leave-row" : (c.attType === "half" ? "half-row" : (c.isMerc ? "merc-row" : (c.isSat ? "sat-row" : "")));
+            return `<tr class="${rowCls}"><td>${row.date}</td><td>${attBadge} ${ruleBadge}</td><td>${row.inTime || "-"}</td><td>${row.outTime || "-"}</td><td class="right">${c.leaveEq.toFixed(1)}</td><td class="right">${c.totalH.toFixed(2)}</td><td class="right">${c.norm.toFixed(2)}</td><td class="right">${c.dbl.toFixed(2)}</td><td class="right">${c.trp.toFixed(2)}</td><td class="right">${fmt(c.meal)}</td><td class="right">${fmt(c.dw)}</td><td class="right">${fmt(c.totalRs)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteOtRow(${row.id})">Del</button></td></tr>`;
+          }).join("");
       document.getElementById("otFoot").innerHTML = `<tr><td colspan="4">TOTAL (${info.salStart} → ${info.salEnd})</td><td class="right">${sal.sumLeaveEq.toFixed(1)}</td><td class="right">${sal.sumH.toFixed(2)}</td><td class="right">${sal.sumNorm.toFixed(2)}</td><td class="right">${sal.sumDbl.toFixed(2)}</td><td class="right">${sal.sumTrp.toFixed(2)}</td><td class="right">${fmt(sal.sumMeal)}</td><td class="right">${fmt(sal.sumDw)}</td><td class="right">${fmt(sal.sumTotRs)}</td><td></td></tr>`;
 
-      document.getElementById("grossTable").innerHTML = `
-        <tr><td>Basic Salary</td><td class="right">${fmt(sal.basic)}</td></tr>
-        <tr><td>Incentive (10th • Att 1→30/31)</td><td class="right">${fmt(sal.rawIncentive)} / <span class="${lvMonth.incentiveDeduction > 0 ? "warn" : ""}">${fmt(sal.effectiveIncentive)}</span></td></tr>
-        <tr><td>OT Value (11→10 Range)</td><td class="right">${fmt(sal.otOnlyValue)}</td></tr>
-        <tr><td>New Allowance</td><td class="right">${fmt(sal.allow)}</td></tr>
-        <tr><td>Meal Allowance Total</td><td class="right">${fmt(sal.sumMeal)}</td></tr>
-        <tr><td>Day Wage Total</td><td class="right">${fmt(sal.sumDw)}</td></tr>
-        <tr class="tot"><td>Gross Total</td><td class="right pos">${fmt(sal.grossTotal)}</td></tr>
-      `;
-      document.getElementById("bankTable").innerHTML = `
-        <tr><td>10th Payout (Incentive)</td><td class="right">${fmt(sal.bank10)}</td></tr>
-        <tr><td>25th Payout (Main Salary + OT)</td><td class="right">${fmt(sal.bank25)}</td></tr>
-        <tr class="tot"><td>Net Salary Total</td><td class="right pos">${fmt(sal.netSalary)}</td></tr>
-      `;
-      document.getElementById("dedTable").innerHTML = `
-        <tr><td>Stamp Duty</td><td class="right">${fmt(sal.stamp)}</td></tr>
-        <tr><td>Late Time Deduction</td><td class="right">${fmt(sal.late)}</td></tr>
-        <tr><td>EPF Employee (8%)</td><td class="right">${fmt(sal.epfEmp)}</td></tr>
-        <tr><td>No-Pay Leave Deduction (${lvMonth.noPayHours.toFixed(1)}h)</td><td class="right ${sal.noPayAmount > 0 ? "neg" : ""}">${fmt(sal.noPayAmount)}</td></tr>
-        <tr class="tot"><td>Total Deductions</td><td class="right neg">${fmt(sal.dedTotal)}</td></tr>
-      `;
-      document.getElementById("empTable").innerHTML = `
-        <tr><td>EPF Employer (12%)</td><td class="right">${fmt(sal.epfEmpr)}</td></tr>
-        <tr><td>ETF Employer (3%)</td><td class="right">${fmt(sal.etfEmpr)}</td></tr>
-      `;
+      document.getElementById("grossTable").innerHTML = `<tr><td>Basic Salary</td><td class="right">${fmt(sal.basic)}</td></tr><tr><td>Incentive (10th • Att 1→30/31)</td><td class="right">${fmt(sal.rawIncentive)} / <span class="${lvMonth.incentiveDeduction > 0 ? "warn" : ""}">${fmt(sal.effectiveIncentive)}</span></td></tr><tr><td>OT Value (11→10 Range)</td><td class="right">${fmt(sal.otOnlyValue)}</td></tr><tr><td>New Allowance</td><td class="right">${fmt(sal.allow)}</td></tr><tr><td>Meal Allowance Total</td><td class="right">${fmt(sal.sumMeal)}</td></tr><tr><td>Day Wage Total</td><td class="right">${fmt(sal.sumDw)}</td></tr><tr class="tot"><td>Gross Total</td><td class="right pos">${fmt(sal.grossTotal)}</td></tr>`;
+      document.getElementById("bankTable").innerHTML = `<tr><td>10th Payout (Incentive)</td><td class="right">${fmt(sal.bank10)}</td></tr><tr><td>25th Payout (Main Salary + OT)</td><td class="right">${fmt(sal.bank25)}</td></tr><tr class="tot"><td>Net Salary Total</td><td class="right pos">${fmt(sal.netSalary)}</td></tr>`;
+      document.getElementById("dedTable").innerHTML = `<tr><td>Stamp Duty</td><td class="right">${fmt(sal.stamp)}</td></tr><tr><td>Late Time Deduction</td><td class="right">${fmt(sal.late)}</td></tr><tr><td>EPF Employee (8%)</td><td class="right">${fmt(sal.epfEmp)}</td></tr><tr><td>No-Pay Leave Deduction (${lvMonth.noPayHours.toFixed(1)}h)</td><td class="right ${sal.noPayAmount > 0 ? "neg" : ""}">${fmt(sal.noPayAmount)}</td></tr><tr class="tot"><td>Total Deductions</td><td class="right neg">${fmt(sal.dedTotal)}</td></tr>`;
+      document.getElementById("empTable").innerHTML = `<tr><td>EPF Employer (12%)</td><td class="right">${fmt(sal.epfEmpr)}</td></tr><tr><td>ETF Employer (3%)</td><td class="right">${fmt(sal.etfEmpr)}</td></tr>`;
 
-      const cardStats = computeCardLimitStats();
-      const cardCycle = getCycleCardTotals(ym);
-
+      const cardStats = computeCardLimitStats(), cardCycle = getCycleCardTotals(ym);
       document.getElementById("stmtTotalReadonly").value = `Rs. ${fmt(cardCycle.statementTotal)}`;
       document.getElementById("stmtPaidReadonly").value = `Rs. ${fmt(cardCycle.paid)}`;
       document.getElementById("stmtRemReadonly").value = `Rs. ${fmt(cardCycle.remainingDue)}`;
-
-      const payHistBody = document.getElementById("cardPayHistoryBody");
-      payHistBody.innerHTML = cardCycle.payLogs.length === 0
+      document.getElementById("cardPayHistoryBody").innerHTML = cardCycle.payLogs.length === 0
         ? `<tr><td colspan="4" style="color:var(--muted); text-align:center; padding:10px;">No payments recorded for ${ym} yet.</td></tr>`
-        : cardCycle.payLogs.map(p => `
-            <tr>
-              <td>${p.date || "-"}</td>
-              <td>${p.note || "Payment"}</td>
-              <td class="right pos">Rs. ${fmt(p.amount)}</td>
-              <td class="right"><button type="button" class="btn-del" onclick="deleteCardPaymentLog('${p.id}')">Remove</button></td>
-            </tr>
-          `).join("");
-
+        : cardCycle.payLogs.map(p => `<tr><td>${p.date || "-"}</td><td>${p.note || "Payment"}</td><td class="right pos">Rs. ${fmt(p.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteCardPaymentLog('${p.id}')">Remove</button></td></tr>`).join("");
       const payFullBtn = document.getElementById("btnSettleAllCycle");
-      if (payFullBtn) {
-        payFullBtn.disabled = cardCycle.remainingDue <= 0;
-        payFullBtn.textContent = cardCycle.remainingDue > 0 ? `Pay Full Remaining (Rs. ${fmt(cardCycle.remainingDue)})` : `Statement Paid`;
-      }
+      if (payFullBtn) { payFullBtn.disabled = cardCycle.remainingDue <= 0; payFullBtn.textContent = cardCycle.remainingDue > 0 ? `Pay Full Remaining (Rs. ${fmt(cardCycle.remainingDue)})` : `Statement Paid`; }
       const resetPayBtn = document.getElementById("btnResetStmtPay");
       if (resetPayBtn) resetPayBtn.disabled = cardCycle.paid <= 0;
-
       document.getElementById("cLimitInfo").textContent = `${cardStats.totalLimit > 0 ? "Rs. " + fmt(cardStats.totalLimit) : "Not Set"} / Rs. ${fmt(cardStats.netHold)}`;
       document.getElementById("cLimitSubInfo").textContent = `Total Paid (All): Rs. ${fmt(cardStats.allPaidTotal)}`;
       document.getElementById("cAvailLimit").textContent = `Rs. ${fmt(cardStats.availableLimit)}`;
@@ -2463,125 +2210,44 @@
       document.getElementById("cAvailSubInfo").textContent = cardStats.exceededAmount > 0 ? `Over limit by Rs. ${fmt(cardStats.exceededAmount)}` : `Bill payments free limit`;
       document.getElementById("cTotalExp").textContent = `Rs. ${fmt(cardCycle.remainingDue)}`;
       document.getElementById("cStmtBreakdown").textContent = `Total: Rs. ${fmt(cardCycle.statementTotal)} • Paid: Rs. ${fmt(cardCycle.paid)}`;
-
-      const cBody = document.getElementById("cBody");
-      cBody.innerHTML = cardCycle.rows.length === 0
+      document.getElementById("cBody").innerHTML = cardCycle.rows.length === 0
         ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No card items in ${info.cardStart} → ${info.cardEnd}.</td></tr>`
-        : cardCycle.rows.map(item => {
-            const catBadge = item.category === "Installment"
-              ? `<span class="badge-inst">Installment</span>`
-              : (item.category === "Koko"
-                ? `<span class="badge-koko">Koko ${item.settled ? "• 1/3 Paid" : "• Due"}</span>`
-                : item.category);
-            return `<tr><td>${item.date}</td><td>${item.desc}</td><td>${catBadge}</td><td class="right">${fmt(item.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button></td></tr>`;
-          }).join("");
+        : cardCycle.rows.map(item => `<tr><td>${item.date}</td><td>${item.desc}</td><td>${item.category === "Installment" ? `<span class="badge-inst">Installment</span>` : (item.category === "Koko" ? `<span class="badge-koko">Koko ${item.settled ? "• 1/3 Paid" : "• Due"}</span>` : item.category)}</td><td class="right">${fmt(item.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteCardRow(${item.id})">Del</button></td></tr>`).join("");
 
       const extra = computeCycleExtra(ym);
       document.getElementById("exTotalInc").textContent = `Rs. ${fmt(extra.extraIncome)}`;
       document.getElementById("exTotalExp").textContent = `Rs. ${fmt(extra.extraOutflow)}`;
       document.getElementById("exRemFinance").textContent = `Rs. ${fmt(extra.remainingFinanceAll)}`;
-
       document.getElementById("exBody").innerHTML = extra.rows.length === 0
         ? `<tr><td colspan="6" style="color:var(--muted); text-align:center; padding:12px;">No additional income, expenses, finance, or Koko items in ${ym}.</td></tr>`
         : extra.rows.map(entry => {
-            const isInc = entry.type === "income", isFin = entry.type === "finance", isKoko = entry.type === "koko";
-            const isInst = isFin || isKoko;
-            const isOverdue = isInst && !entry.paid && entry.date < todayIso;
-            const typeBadge = isInc
-              ? `<span class="badge-inc">Income</span>`
-              : (isKoko ? `<span class="badge-koko">Koko</span>` : (isFin ? `<span class="badge-fin">Finance Plan</span>` : `<span class="badge-exp">This Month Exp</span>`));
-            const statusCell = isInst
-              ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>${isOverdue ? ` <span class="badge-overdue">OVERDUE</span>` : ""}`
-              : `<span class="badge-settled">Applied</span>`;
-            return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${typeBadge}</td><td>${statusCell}</td><td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td></tr>`;
+            const isInc = entry.type === "income", isFin = entry.type === "finance", isKoko = entry.type === "koko", isInst = isFin || isKoko, isOverdue = isInst && !entry.paid && entry.date < todayIso;
+            return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isInc ? `<span class="badge-inc">Income</span>` : (isKoko ? `<span class="badge-koko">Koko</span>` : (isFin ? `<span class="badge-fin">Finance Plan</span>` : `<span class="badge-exp">This Month Exp</span>`))}</td><td>${isInst ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>${isOverdue ? ` <span class="badge-overdue">OVERDUE</span>` : ""}` : `<span class="badge-settled">Applied</span>`}</td><td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td></tr>`;
           }).join("");
-
       document.getElementById("lblAllUnpaidFinTotal").textContent = `Total Unpaid: Rs. ${fmt(extra.remainingFinanceAll)} (${extra.allUnpaidFinance.length} items)`;
       document.getElementById("sumUnpaidFinBody").innerHTML = extra.allUnpaidFinance.length === 0
         ? `<tr><td colspan="5" style="color:var(--muted); text-align:center; padding:12px;">No unpaid finance or Koko installments.</td></tr>`
-        : extra.allUnpaidFinance.map(entry => {
-            const isOverdue = entry.date < todayIso;
-            return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isOverdue ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-due-soon">UPCOMING</span>`}</td><td class="right neg">-${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button></td></tr>`;
-          }).join("");
+        : extra.allUnpaidFinance.map(entry => `<tr class="${entry.date < todayIso ? "overdue-row" : ""}"><td class="${entry.date < todayIso ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${entry.date < todayIso ? `<span class="badge-overdue">OVERDUE</span>` : `<span class="badge-due-soon">UPCOMING</span>`}</td><td class="right neg">-${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-settle" onclick="toggleExtraPaid(${entry.id})">Mark Paid</button></td></tr>`).join("");
 
-      // ---- IOU SUMMARY & PARTIAL LEDGER RENDER ----
       const iou = computeIouStats();
-      ["all", "receive", "pay", "settled"].forEach(m => {
-        const b = document.getElementById("iouFilter-" + m);
-        if (b) {
-          b.style.borderColor = iouFilterMode === m ? "var(--accent)" : "var(--border)";
-          b.style.color = iouFilterMode === m ? "var(--accent)" : "var(--text)";
-        }
-      });
-
+      ["all", "receive", "pay", "settled"].forEach(m => { const b = document.getElementById("iouFilter-" + m); if (b) { b.style.borderColor = iouFilterMode === m ? "var(--accent)" : "var(--border)"; b.style.color = iouFilterMode === m ? "var(--accent)" : "var(--text)"; } });
       document.getElementById("sumToReceive").textContent = `Rs. ${fmt(iou.totalReceive)}`;
       document.getElementById("sumToReceiveSub").textContent = `${iou.pendingReceiveCount} pending remaining`;
       document.getElementById("sumToPay").textContent = `Rs. ${fmt(iou.totalPay)}`;
       document.getElementById("sumToPaySub").textContent = `${iou.pendingPayCount} pending remaining`;
-      document.getElementById("lblIouOverviewDesc").textContent =
-        `To Receive: Rs. ${fmt(iou.totalReceive)} • To Pay: Rs. ${fmt(iou.totalPay)} • Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
-      document.getElementById("lblExtraIouSummary").textContent =
-        `Pending In: Rs. ${fmt(iou.totalReceive)} • Pending Out: Rs. ${fmt(iou.totalPay)}`;
+      document.getElementById("lblIouOverviewDesc").textContent = `To Receive: Rs. ${fmt(iou.totalReceive)} • To Pay: Rs. ${fmt(iou.totalPay)} • Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
+      document.getElementById("lblExtraIouSummary").textContent = `Pending In: Rs. ${fmt(iou.totalReceive)} • Pending Out: Rs. ${fmt(iou.totalPay)}`;
+      document.getElementById("iouSummaryTable").innerHTML = `<tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr><tr class="tot"><td>Net Pending IOU</td><td class="right ${iou.netIou >= 0 ? "pos" : "neg"}">${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}</td></tr>`;
 
-      const iouSummaryTable = document.getElementById("iouSummaryTable");
-      if (iouSummaryTable) {
-        iouSummaryTable.innerHTML = `
-          <tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr>
-          <tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr>
-          <tr class="tot"><td>Net Pending IOU</td><td class="right ${iou.netIou >= 0 ? "pos" : "neg"}">${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}</td></tr>
-        `;
-      }
+      const visibleIou = iou.list.map(item => ({ item, m: getIouMetrics(item) })).sort((a, b) => (a.m.settled === b.m.settled ? (b.item.date || "").localeCompare(a.item.date || "") : (a.m.settled ? 1 : -1))).filter(({ item, m }) => iouFilterMode === "receive" ? (item.dir === "receive" && !m.settled) : iouFilterMode === "pay" ? (item.dir === "pay" && !m.settled) : iouFilterMode === "settled" ? m.settled : true);
+      document.getElementById("iouBody").innerHTML = visibleIou.length === 0
+        ? `<tr><td colspan="8" style="color:var(--muted); text-align:center; padding:12px;">No items in this filter.</td></tr>`
+        : visibleIou.map(({ item, m }) => `<tr class="${String(item.id) === String(selectedIouId) ? "selected-row" : ""}"><td>${item.date || "-"}</td><td>${item.dir === "receive" ? `<span class="badge-inc">To Receive</span>` : `<span class="badge-exp">To Pay</span>`}</td><td>${item.desc}</td><td><span class="${m.settled ? "badge-settled" : "badge-due-soon"}">${m.settled ? (item.dir === "receive" ? "Received" : "Paid") : (m.paid > 0 ? "Partial" : (item.dir === "receive" ? "Pending In" : "Pending Out"))}</span></td><td class="right">Rs. ${fmt(m.orig)}</td><td class="right pos">Rs. ${fmt(m.paid)}</td><td class="right ${m.remaining > 0 ? (item.dir === "receive" ? "pos" : "neg") : ""}">Rs. ${fmt(m.remaining)}</td><td class="right" style="display:flex; gap:5px; justify-content:flex-end;"><button type="button" class="btn-partial" onclick="openIouLedger('${item.id}')">${String(item.id) === String(selectedIouId) ? "Selected" : "Record Payment"}</button><button type="button" class="btn-settle ${m.settled ? "done" : ""}" onclick="toggleIouSettled('${item.id}')">${m.settled ? "Reopen" : (item.dir === "receive" ? "Mark Received" : "Mark Paid")}</button><button type="button" class="btn-del" onclick="deleteIouRow('${item.id}')">Del</button></td></tr>`).join("");
 
-      const filteredIou = iou.list
-        .map(item => ({ item, m: getIouMetrics(item) }))
-        .sort((a, b) => (a.m.settled === b.m.settled ? (b.item.date || "").localeCompare(a.item.date || "") : (a.m.settled ? 1 : -1)))
-        .filter(({ m }) => {
-          if (iouFilterMode === "receive") return !m.settled && m.remaining > 0 && arguments[0];
-          return true;
-        });
-
-      const visibleIou = iou.list
-        .map(item => ({ item, m: getIouMetrics(item) }))
-        .sort((a, b) => (a.m.settled === b.m.settled ? (b.item.date || "").localeCompare(a.item.date || "") : (a.m.settled ? 1 : -1)))
-        .filter(({ item, m }) => {
-          if (iouFilterMode === "receive") return item.dir === "receive" && !m.settled;
-          if (iouFilterMode === "pay") return item.dir === "pay" && !m.settled;
-          if (iouFilterMode === "settled") return m.settled;
-          return true;
-        });
-
-      const iouBody = document.getElementById("iouBody");
-      iouBody.innerHTML = visibleIou.length === 0
-        ? `<tr><td colspan="8" style="color:var(--muted); text-align:center; padding:12px;">No items in this filter. Add pending receivables or payables above.</td></tr>`
-        : visibleIou.map(({ item, m }) => {
-            const isRec = item.dir === "receive";
-            const isSelected = String(item.id) === String(selectedIouId);
-            const dirBadge = isRec ? `<span class="badge-inc">To Receive</span>` : `<span class="badge-exp">To Pay</span>`;
-            const statusLabel = m.settled ? (isRec ? "Received" : "Paid") : (m.paid > 0 ? "Partial" : (isRec ? "Pending In" : "Pending Out"));
-            const actionLabel = m.settled ? "Reopen" : (isRec ? "Mark Received" : "Mark Paid");
-            return `<tr class="${isSelected ? "selected-row" : ""}">
-              <td>${item.date || "-"}</td>
-              <td>${dirBadge}</td>
-              <td>${item.desc}</td>
-              <td><span class="${m.settled ? "badge-settled" : "badge-due-soon"}">${statusLabel}</span></td>
-              <td class="right">Rs. ${fmt(m.orig)}</td>
-              <td class="right pos">Rs. ${fmt(m.paid)}</td>
-              <td class="right ${m.remaining > 0 ? (isRec ? "pos" : "neg") : ""}">Rs. ${fmt(m.remaining)}</td>
-              <td class="right" style="display:flex; gap:5px; justify-content:flex-end;">
-                <button type="button" class="btn-partial" onclick="openIouLedger('${item.id}')">${isSelected ? "Selected" : "Record Payment"}</button>
-                <button type="button" class="btn-settle ${m.settled ? "done" : ""}" onclick="toggleIouSettled('${item.id}')">${actionLabel}</button>
-                <button type="button" class="btn-del" onclick="deleteIouRow('${item.id}')">Del</button>
-              </td>
-            </tr>`;
-          }).join("");
-
-      const ledgerPanel = document.getElementById("iouLedgerPanel");
-      const activeIou = iou.list.find(x => String(x.id) === String(selectedIouId));
-      if (!activeIou) {
-        ledgerPanel.classList.remove("show");
-      } else {
-        const m = getIouMetrics(activeIou);
-        const isRec = activeIou.dir === "receive";
+      const ledgerPanel = document.getElementById("iouLedgerPanel"), activeIou = iou.list.find(x => String(x.id) === String(selectedIouId));
+      if (!activeIou) ledgerPanel.classList.remove("show");
+      else {
+        const m = getIouMetrics(activeIou), isRec = activeIou.dir === "receive";
         ledgerPanel.classList.add("show");
         document.getElementById("iouLedgerTitle").textContent = `${isRec ? "To Receive" : "To Pay"}: ${activeIou.desc}`;
         document.getElementById("iouLedgerSub").textContent = `Original: Rs. ${fmt(m.orig)} • ${isRec ? "Received" : "Paid"}: Rs. ${fmt(m.paid)} • Remaining: Rs. ${fmt(m.remaining)}`;
@@ -2594,86 +2260,34 @@
         const settleBtn = document.getElementById("btnIouSettleFull");
         settleBtn.disabled = m.remaining <= 0;
         settleBtn.textContent = m.remaining > 0 ? `Settle Remaining (Rs. ${fmt(m.remaining)})` : "Settled";
-
-        const payBody = document.getElementById("iouPayHistoryBody");
-        payBody.innerHTML = m.payments.length === 0
+        document.getElementById("iouPayHistoryBody").innerHTML = m.payments.length === 0
           ? `<tr><td colspan="4" style="color:var(--muted); text-align:center; padding:10px;">No partial entries recorded yet.</td></tr>`
-          : m.payments.slice().reverse().map(p => `
-              <tr>
-                <td>${p.date || "-"}</td>
-                <td>${p.note || (isRec ? "Received" : "Paid")}</td>
-                <td class="right pos">Rs. ${fmt(p.amount)}</td>
-                <td class="right"><button type="button" class="btn-del" onclick="deleteIouPayment('${p.id}')">Remove</button></td>
-              </tr>
-            `).join("");
+          : m.payments.slice().reverse().map(p => `<tr><td>${p.date || "-"}</td><td>${p.note || (isRec ? "Received" : "Paid")}</td><td class="right pos">Rs. ${fmt(p.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteIouPayment('${p.id}')">Remove</button></td></tr>`).join("");
       }
 
-      const cardSettlementDue = cardCycle.remainingDue;
-      const cardDeductionForBalance = paySource === "outside" ? cardCycle.remainingDue : cardCycle.statementTotal;
+      const cardSettlementDue = cardCycle.remainingDue, cardDeductionForBalance = paySource === "outside" ? cardCycle.remainingDue : cardCycle.statementTotal;
       const finalBal = sal.netSalary + extra.extraIncome - extra.extraOutflow - cardDeductionForBalance + iou.totalReceive - iou.totalPay;
-
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(sal.netSalary)}`;
       document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
       document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
       document.getElementById("sumFinalBalSub").textContent = `Card avail: Rs. ${fmt(cardStats.availableLimit)} • Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
-
-      document.getElementById("linkedBreakdownTable").innerHTML = `
-        <tr><td>Salary Cycle (10th Inc • 25th OT ${info.salStart}→${info.salEnd})</td><td class="right">${ym}</td></tr>
-        <tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr>
-        <tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr>
-        <tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr>
-        <tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr>
-        <tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr>
-        <tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr>
-        <tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr>
-        <tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr>
-        <tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr>
-        <tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr>
-        <tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr>
-        <tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr>
-        <tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr>
-        <tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr>
-        <tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>
-      `;
+      document.getElementById("linkedBreakdownTable").innerHTML = `<tr><td>Salary Cycle (10th Inc • 25th OT ${info.salStart}→${info.salEnd})</td><td class="right">${ym}</td></tr><tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr><tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr><tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr><tr><td>This Month Extra Expenses (From Salary)</td><td class="right neg">-Rs. ${fmt(extra.extraExpenseOnly)}</td></tr><tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr><tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr><tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr><tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr><tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr><tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr><tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr><tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr><tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>`;
     }
 
-    function exportBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `salary-card-backup-${getTodayIso()}.json`;
-      a.click();
-      showStatus("Exported JSON backup");
-    }
-
+    function exportBackup() { const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `salary-card-backup-${getTodayIso()}.json`; a.click(); showStatus("Exported JSON backup"); }
     function importBackup(ev) {
-      const file = ev.target.files?.[0];
-      if (!file) return;
-      const prev = cloneObj(state);
-      const reader = new FileReader();
+      const file = ev.target.files?.[0]; if (!file) return; const prev = cloneObj(state); const reader = new FileReader();
       reader.onload = () => {
         try {
           const p = JSON.parse(reader.result);
-          state = {
-            settings: { ...defaultState.settings, ...(p.settings || {}) },
-            cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
-            cardPaymentLogs: normalizePaymentLogs(p),
-            iouLogs: normalizeIouLogs(p.iouLogs),
-            otLogs: p.otLogs || [],
-            cardLogs: p.cardLogs || [],
-            extraLogs: p.extraLogs || []
-          };
+          state = { settings: { ...defaultState.settings, ...(p.settings || {}) }, cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {}, cardPaymentLogs: normalizePaymentLogs(p), iouLogs: normalizeIouLogs(p.iouLogs), otLogs: p.otLogs || [], cardLogs: p.cardLogs || [], extraLogs: p.extraLogs || [] };
           saveState("Imported backup successfully", prev);
         } catch (err) { showStatus("Invalid backup JSON file"); }
       };
-      reader.readAsText(file);
-      ev.target.value = "";
+      reader.readAsText(file); ev.target.value = "";
     }
-
     function clearCurrentCycle() {
-      const ym = document.getElementById("periodSelect").value;
-      if (!window.confirm(`Clear all data for cycle ${ym}?`)) return;
-      const prev = cloneObj(state);
+      const ym = document.getElementById("periodSelect").value; if (!window.confirm(`Clear all data for cycle ${ym}?`)) return; const prev = cloneObj(state);
       state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
       if (state.cardPayments) delete state.cardPayments[ym];
@@ -2684,30 +2298,19 @@
 
     async function purgeOldServiceWorkersAndCaches() {
       try {
-        if ("serviceWorker" in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map(r => r.unregister()));
-        }
-        if ("caches" in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map(k => caches.delete(k)));
-        }
+        if ("serviceWorker" in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); }
+        if ("caches" in window) { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); }
       } catch (e) {}
     }
 
     (function init() {
-      purgeOldServiceWorkersAndCaches();
-      applyAppearance(); setupSwipeNavigation();
-      const todayIso = getTodayIso();
-      const initialCycle = dateToSalaryCycle(todayIso, "2026-12");
+      purgeOldServiceWorkersAndCaches(); applyAppearance(); setupSwipeNavigation();
+      const todayIso = getTodayIso(), initialCycle = dateToSalaryCycle(todayIso, "2026-12");
       document.getElementById("periodSelect").value = initialCycle;
-      const info = getCycleInfo(initialCycle);
-      const defDt = dateToSalaryCycle(todayIso, initialCycle) === initialCycle ? todayIso : info.salStart;
-      document.getElementById("otDate").value = defDt;
-      document.getElementById("cDate").value = info.cardStmtDate;
-      document.getElementById("exDate").value = defDt;
-      document.getElementById("iouDate").value = defDt;
-      document.getElementById("iouPayDate").value = todayIso;
+      const info = getCycleInfo(initialCycle), defDt = dateToSalaryCycle(todayIso, initialCycle) === initialCycle ? todayIso : info.salStart;
+      document.getElementById("otDate").value = defDt; document.getElementById("cDate").value = info.cardStmtDate;
+      document.getElementById("exDate").value = defDt; document.getElementById("iouDate").value = defDt; document.getElementById("iouPayDate").value = todayIso;
+      lastRecordedFingerprint = stateFingerprint(state);
       onDateChange(); syncAttButtons(); toggleInstallmentBox(); toggleExtraFinanceBox();
       updateUndoRedoButtons(); openTab("ot"); renderAll();
     })();
