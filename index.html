@@ -1282,7 +1282,7 @@
       <button type="button" class="b-tab-btn" id="btn-settings" onclick="openTab('settings', this)" title="Settings">
         <span class="b-icon-bubble" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
         </span>
         <span class="b-tab-lbl">Theme</span>
@@ -1291,8 +1291,10 @@
   </nav>
 
   <script>
-    const STORAGE_KEY = "salary_card_inst_limit_live_v8";
+    const STORAGE_KEY = "salary_card_inst_limit_live_v10";
     const LEGACY_KEYS = [
+      "salary_card_inst_limit_live_v9",
+      "salary_card_inst_limit_live_v8",
       "salary_card_inst_limit_live_v7",
       "salary_card_inst_limit_live_v6",
       "salary_card_inst_limit_live_v5",
@@ -1376,6 +1378,7 @@
       return { ym: `${y}-${pad2(m)}`, salStart, salEnd, attStart, attEnd, incPayDate, mainPayDate, cardStart, cardEnd, cardStmtDate, cardDueDate, dates };
     }
 
+    // Matches getCycleInfo(ym): salStart = (m-1)-11, salEnd = m-10 -> belongs to y-m
     function dateToSalaryCycle(dateStr, fallbackYm) {
       if (!dateStr) return fallbackYm;
       const parts = dateStr.split("-").map(Number);
@@ -1386,6 +1389,17 @@
         return `${nextDt.getFullYear()}-${pad2(nextDt.getMonth() + 1)}`;
       }
       return `${y}-${pad2(m)}`;
+    }
+
+    // Corrected cycle helper: dates from (m-1)-11 through m-10 belong to y-m
+    function dateToSalaryCycleFixed(dateStr, fallbackYm) {
+      if (!dateStr) return fallbackYm;
+      const parts = dateStr.split("-").map(Number);
+      const y = parts[0], m = parts[1], d = parts[2];
+      if (!y || !m || !d) return fallbackYm;
+      if (d <= 10) return `${y}-${pad2(m)}`;
+      const nextDt = new Date(y, m, 1);
+      return `${nextDt.getFullYear()}-${pad2(nextDt.getMonth() + 1)}`;
     }
 
     function dateToCardCycle(dateStr, fallbackYm) {
@@ -1401,6 +1415,17 @@
     function dateToCalendarMonth(dateStr, fallbackYm) {
       if (!dateStr || dateStr.length < 7) return fallbackYm;
       return dateStr.slice(0, 7);
+    }
+
+    function normalizeOtLogs(list) {
+      const seen = new Map();
+      (Array.isArray(list) ? list : []).forEach(r => {
+        if (!r || !r.date) return;
+        const cycle = dateToSalaryCycleFixed(r.date, "2026-12");
+        const normRow = { ...r, cycle };
+        seen.set(r.date, normRow);
+      });
+      return Array.from(seen.values()).sort((a, b) => a.date.localeCompare(b.date));
     }
 
     function updateUndoRedoButtons() {
@@ -1626,7 +1651,8 @@
         cardLimit: 0, basic: 30000, allow: 12000, incentive: 10000, meal: 400,
         stamp: 25, late: 700, joinDate: "", accrualMode: "fixed_full",
         annualLeave: 14, priorTakenLeave: 0, leaveIncCut: 1500, noPayThreshold: 1.5,
-        cardPaySource: "salary", colorMode: "dark", themePreset: "ocean"
+        cardPaySource: "salary", colorMode: "dark", themePreset: "ocean",
+        migratedOutsideToSalary_v9: true
       },
       cardPayments: {}, cardPaymentLogs: [], iouLogs: [], otLogs: [], cardLogs: [], extraLogs: []
     };
@@ -1654,18 +1680,21 @@
         }
         const remaining = Math.max(0, Number((orig - paidSum).toFixed(2)));
         const dir = item.dir === "pay" ? "pay" : "receive";
-        const cycle = item.cycle || dateToSalaryCycle(item.date || getTodayIso(), "2026-12");
+        const cycle = item.cycle || dateToSalaryCycleFixed(item.date || getTodayIso(), "2026-12");
         const paydayAnchor = item.paydayAnchor || getPaydayAnchorForDate(item.date || getTodayIso(), cycle);
         const deductFromLatestSalary = dir === "receive" ? Boolean(item.deductFromLatestSalary ?? item.deductFromBalance ?? false) : false;
         return { ...item, dir, cycle, paydayAnchor, deductFromLatestSalary, amount: orig, payments, settled: remaining <= 0 && orig > 0 };
       });
     }
 
-    function normalizeExtraLogs(list) {
+    function normalizeExtraLogs(list, shouldMigrateOutsideToSalary = false) {
       return (Array.isArray(list) ? list : []).map(item => {
         const cycle = item.cycle || dateToCalendarMonth(item.date || getTodayIso(), "2026-12");
         const paydayAnchor = item.paydayAnchor || getPaydayAnchorForDate(item.date || getTodayIso(), cycle);
-        const deductFromLatestSalary = item.type === "expense" ? (item.deductFromLatestSalary ?? true) : false;
+        let deductFromLatestSalary = item.type === "expense" ? Boolean(item.deductFromLatestSalary ?? true) : false;
+        if (item.type === "expense" && shouldMigrateOutsideToSalary && deductFromLatestSalary === false) {
+          deductFromLatestSalary = true;
+        }
         return { ...item, cycle, paydayAnchor, deductFromLatestSalary };
       });
     }
@@ -1677,14 +1706,17 @@
             const raw = window.localStorage.getItem(k);
             if (raw) {
               const p = JSON.parse(raw);
+              const mergedSettings = { ...defaultState.settings, ...(p.settings || {}) };
+              const shouldMigrateOutsideToSalary = k !== STORAGE_KEY && !mergedSettings.migratedOutsideToSalary_v9;
+              mergedSettings.migratedOutsideToSalary_v9 = true;
               return {
-                settings: { ...defaultState.settings, ...(p.settings || {}) },
+                settings: mergedSettings,
                 cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {},
                 cardPaymentLogs: normalizePaymentLogs(p),
                 iouLogs: normalizeIouLogs(p.iouLogs),
-                otLogs: Array.isArray(p.otLogs) ? p.otLogs : [],
+                otLogs: normalizeOtLogs(p.otLogs),
                 cardLogs: Array.isArray(p.cardLogs) ? p.cardLogs : [],
-                extraLogs: normalizeExtraLogs(p.extraLogs)
+                extraLogs: normalizeExtraLogs(p.extraLogs, shouldMigrateOutsideToSalary)
               };
             }
           }
@@ -1732,8 +1764,8 @@
       const desc = (document.getElementById("iouDesc").value || (dir === "receive" ? "To Receive" : "To Pay")).trim();
       const amt = parseFloat(document.getElementById("iouAmt").value) || 0;
       if (amt <= 0) return showStatus("Enter an amount greater than 0");
-      const ym = document.getElementById("periodSelect").value || dateToSalaryCycle(getTodayIso(), "2026-12");
-      const cycle = dateToSalaryCycle(date, ym);
+      const ym = document.getElementById("periodSelect").value || dateToSalaryCycleFixed(getTodayIso(), "2026-12");
+      const cycle = dateToSalaryCycleFixed(date, ym);
       const paydayAnchor = getPaydayAnchorForDate(date, ym);
       const deductFromLatestSalary = dir === "receive" && ((document.getElementById("iouBalanceImpact")?.value || "latest_salary") === "latest_salary");
       const prev = cloneObj(state);
@@ -1908,7 +1940,7 @@
     }
 
     function jumpToTodayCycle() {
-      const liveCycle = dateToSalaryCycle(getTodayIso(), "2026-12");
+      const liveCycle = dateToSalaryCycleFixed(getTodayIso(), "2026-12");
       document.getElementById("periodSelect").value = liveCycle;
       const info = getCycleInfo(liveCycle);
       const todayIso = getTodayIso();
@@ -1924,7 +1956,7 @@
       const ym = document.getElementById("periodSelect").value;
       const info = getCycleInfo(ym);
       const todayIso = getTodayIso();
-      const defDt = dateToSalaryCycle(todayIso, ym) === ym ? todayIso : info.salStart;
+      const defDt = dateToSalaryCycleFixed(todayIso, ym) === ym ? todayIso : info.salStart;
       document.getElementById("otDate").value = defDt;
       document.getElementById("cDate").value = info.cardStmtDate;
       document.getElementById("exDate").value = defDt;
@@ -2025,12 +2057,12 @@
       const dayMode = document.getElementById("otDayMode").value;
       const inTime = document.getElementById("otIn").value;
       const outTime = document.getElementById("otOut").value;
-      const cycle = dateToSalaryCycle(date, ym);
+      const cycle = dateToSalaryCycleFixed(date, ym);
       const idx = state.otLogs.findIndex(x => x.date === date);
       if (idx >= 0) state.otLogs[idx] = { ...state.otLogs[idx], cycle, date, attType, dayMode, inTime, outTime };
       else state.otLogs.push({ id: Date.now(), cycle, date, attType, dayMode, inTime, outTime });
-      state.otLogs.sort((a, b) => a.date.localeCompare(b.date));
-      saveState(`Saved ${attType.toUpperCase()} for ${date}`, prev);
+      state.otLogs = normalizeOtLogs(state.otLogs);
+      saveState(`Saved ${attType.toUpperCase()} for ${date} (Cycle ${cycle})`, prev);
     }
 
     function deleteOtRow(id) { const prev = cloneObj(state); state.otLogs = state.otLogs.filter(x => x.id !== id); saveState("Removed attendance row", prev); }
@@ -2038,13 +2070,16 @@
       const prev = cloneObj(state);
       const ym = document.getElementById("periodSelect").value;
       const { dates } = getCycleInfo(ym);
-      dates.forEach((dt, idx) => { if (!state.otLogs.some(x => x.cycle === ym && x.date === dt)) state.otLogs.push({ id: Date.now() + idx, cycle: ym, date: dt, attType: "work", dayMode: "auto", inTime: "", outTime: "" }); });
-      state.otLogs.sort((a, b) => a.date.localeCompare(b.date));
+      dates.forEach((dt, idx) => {
+        const dtCycle = dateToSalaryCycleFixed(dt, ym);
+        if (!state.otLogs.some(x => x.date === dt)) state.otLogs.push({ id: Date.now() + idx, cycle: dtCycle, date: dt, attType: "work", dayMode: "auto", inTime: "", outTime: "" });
+      });
+      state.otLogs = normalizeOtLogs(state.otLogs);
       saveState(`Generated ${dates.length} days for salary cycle ${ym}`, prev);
     }
 
     function computeCycleSalary(ym) {
-      const rows = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) === ym);
+      const rows = state.otLogs.filter(x => dateToSalaryCycleFixed(x.date, ym) === ym);
       const rates = getRates();
       let sumH = 0, sumNorm = 0, sumDbl = 0, sumTrp = 0, sumMeal = 0, sumDw = 0, sumTotRs = 0, sumLeaveEq = 0;
       const computedRows = rows.map(r => { const c = calcOtRow(r); sumH += c.totalH; sumNorm += c.norm; sumDbl += c.dbl; sumTrp += c.trp; sumMeal += c.meal; sumDw += c.dw; sumTotRs += c.totalRs; sumLeaveEq += c.leaveEq; return { row: r, c }; });
@@ -2073,9 +2108,9 @@
       const allExtra = state.extraLogs || [];
       const rows = allExtra.filter(x => (x.type === "finance" || x.type === "koko") ? dateToCalendarMonth(x.date, ym) === ym : (x.cycle || dateToCalendarMonth(x.date, ym)) === ym);
       const extraIncome = rows.filter(x => x.type === "income").reduce((s, x) => s + (Number(x.amount) || 0), 0);
-      const extraExpenseOutside = 0;
+      const extraExpenseOutside = rows.filter(x => x.type === "expense" && !x.deductFromLatestSalary).reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const salaryExpenseDeduct = allExtra
-        .filter(x => x.type === "expense" && (x.deductFromLatestSalary ?? true))
+        .filter(x => x.type === "expense" && Boolean(x.deductFromLatestSalary))
         .reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cycleFinance = rows.filter(x => x.type === "finance").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cycleKoko = rows.filter(x => x.type === "koko").reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -2093,7 +2128,7 @@
       if (amt <= 0) return showStatus("Please enter an amount greater than 0");
       if (!Array.isArray(state.extraLogs)) state.extraLogs = [];
       const paydayAnchor = getPaydayAnchorForDate(baseDate, ym);
-      const deductFromLatestSalary = type === "expense";
+      const deductFromLatestSalary = type === "expense" && ((document.getElementById("exDeductSource")?.value || "latest_salary") === "latest_salary");
       if (type === "koko") {
         const perPart = Number(((document.getElementById("exKokoAmtMode").value === "total" ? (amt / 3) : amt)).toFixed(2));
         const [by, bm, bd] = baseDate.split("-").map(Number);
@@ -2115,7 +2150,7 @@
       state.extraLogs.push({ id: Date.now(), cycle: dateToCalendarMonth(baseDate, ym), paydayAnchor, date: baseDate, type, desc, amount: Number(amt.toFixed(2)), paid: false, deductFromLatestSalary });
       state.extraLogs.sort((a, b) => a.date.localeCompare(b.date));
       document.getElementById("exDesc").value = ""; document.getElementById("exAmt").value = "";
-      saveState(type === "expense" ? `Saved "${desc}" (Deduct from ${paydayAnchor})` : `Saved "${desc}"`, prev);
+      saveState(type === "expense" ? `Saved "${desc}" (${deductFromLatestSalary ? `Deduct from ${paydayAnchor}` : "Outside / No deduct"})` : `Saved "${desc}"`, prev);
     }
 
     function toggleExtraPaid(id) { const prev = cloneObj(state); const item = (state.extraLogs || []).find(x => x.id === id); if (!item) return; item.paid = !item.paid; saveState(`Updated "${item.desc}"`, prev); }
@@ -2230,7 +2265,7 @@
     }
 
     function renderAll() {
-      const ym = document.getElementById("periodSelect").value || dateToSalaryCycle(getTodayIso(), "2026-12");
+      const ym = document.getElementById("periodSelect").value || dateToSalaryCycleFixed(getTodayIso(), "2026-12");
       const info = getCycleInfo(ym);
       const todayIso = getTodayIso();
       const activePayday = getActivePaydayAnchor(ym, todayIso);
@@ -2321,7 +2356,7 @@
             const isInc = entry.type === "income", isFin = entry.type === "finance", isKoko = entry.type === "koko", isInst = isFin || isKoko, isOverdue = isInst && !entry.paid && entry.date < todayIso;
             const anchor = entry.paydayAnchor || getPaydayAnchorForDate(entry.date, ym);
             const bucketBadge = entry.type === "expense"
-              ? `<span class="badge-fin">${anchor}</span>`
+              ? (entry.deductFromLatestSalary ? `<span class="badge-fin">${anchor}</span>` : `<span class="badge-sat">Outside</span>`)
               : `<span class="badge-settled">Cycle</span>`;
             return `<tr class="${isOverdue ? "overdue-row" : ""}"><td class="${isOverdue ? "neg" : ""}">${entry.date}</td><td>${entry.desc}</td><td>${isInc ? `<span class="badge-inc">Income</span>` : (isKoko ? `<span class="badge-koko">Koko</span>` : (isFin ? `<span class="badge-fin">Finance Plan</span>` : `<span class="badge-exp">This Month Exp</span>`))}</td><td>${bucketBadge}</td><td>${isInst ? `<button type="button" class="btn-settle ${entry.paid ? "done" : ""}" onclick="toggleExtraPaid(${entry.id})">${entry.paid ? "Paid" : "Unpaid"}</button>${isOverdue ? ` <span class="badge-overdue">OVERDUE</span>` : ""}` : `<span class="badge-settled">Applied</span>`}</td><td class="right ${isInc ? "pos" : "neg"}">${isInc ? "+" : "-"}${fmt(entry.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteExtraRow(${entry.id})">Del</button></td></tr>`;
           }).join("");
@@ -2375,14 +2410,14 @@
       const salaryPoolLeft = sal.netSalary - extra.salaryExpenseDeduct - iou.salaryReceiveDeduct;
       const cardSettlementDue = cardCycle.remainingDue;
       const cardDeductionForBalance = cardCycle.remainingDue;
-      const finalBal = salaryPoolLeft + extra.extraIncome - extra.extraOutflow - cardDeductionForBalance + iou.netIou;
+      const finalBal = salaryPoolLeft + extra.extraIncome - extra.extraExpenseOutside - extra.extraOutflow - cardDeductionForBalance + iou.netIou;
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(salaryPoolLeft)}`;
       document.getElementById("sumSalNet").className = `val ${salaryPoolLeft < 0 ? "neg" : "pos"}`;
       document.getElementById("sumSalPoolSub").textContent = `Anchor: ${activePayday} (Net: Rs. ${fmt(sal.netSalary)})`;
       document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
       document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
       document.getElementById("sumFinalBalSub").textContent = `Card avail: Rs. ${fmt(cardStats.availableLimit)} - Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
-      document.getElementById("linkedBreakdownTable").innerHTML = `<tr><td>Salary Cycle (10th Inc - 25th OT ${info.salStart} to ${info.salEnd})</td><td class="right">${ym}</td></tr><tr><td>Active 25th Salary Anchor</td><td class="right">${activePayday}</td></tr><tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr><tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr><tr><td>Extra Expense Deducted (From Salary)</td><td class="right ${extra.salaryExpenseDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr><td>To Receive Deducted (${activePayday})</td><td class="right ${iou.salaryReceiveDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>25th Salary Pool Remaining</td><td class="right ${salaryPoolLeft < 0 ? "neg" : "pos"}">Rs. ${fmt(salaryPoolLeft)}</td></tr><tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr><tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr><tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr><tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr><tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr><tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr><tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr><tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr><tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr><tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>`;
+      document.getElementById("linkedBreakdownTable").innerHTML = `<tr><td>Salary Cycle (10th Inc - 25th OT ${info.salStart} to ${info.salEnd})</td><td class="right">${ym}</td></tr><tr><td>Active 25th Salary Anchor</td><td class="right">${activePayday}</td></tr><tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr><tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr><tr><td>Extra Expense Deducted (From Salary)</td><td class="right ${extra.salaryExpenseDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr><td>Outside Extra Expenses (${ym})</td><td class="right ${extra.extraExpenseOutside > 0 ? "neg" : ""}">-Rs. ${fmt(extra.extraExpenseOutside)}</td></tr><tr><td>To Receive Deducted (${activePayday})</td><td class="right ${iou.salaryReceiveDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>25th Salary Pool Remaining</td><td class="right ${salaryPoolLeft < 0 ? "neg" : "pos"}">Rs. ${fmt(salaryPoolLeft)}</td></tr><tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr><tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr><tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr><tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr><tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr><tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr><tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr><tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr><tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr><tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>`;
     }
 
     function exportBackup() { const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `salary-card-backup-${getTodayIso()}.json`; a.click(); showStatus("Exported JSON backup"); }
@@ -2391,15 +2426,16 @@
       reader.onload = () => {
         try {
           const p = JSON.parse(reader.result);
-          state = { settings: { ...defaultState.settings, ...(p.settings || {}) }, cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {}, cardPaymentLogs: normalizePaymentLogs(p), iouLogs: normalizeIouLogs(p.iouLogs), otLogs: p.otLogs || [], cardLogs: p.cardLogs || [], extraLogs: normalizeExtraLogs(p.extraLogs) };
-          saveState("Imported backup successfully", prev);
+          const mergedSettings = { ...defaultState.settings, ...(p.settings || {}), migratedOutsideToSalary_v9: true };
+          state = { settings: mergedSettings, cardPayments: (p.cardPayments && typeof p.cardPayments === "object") ? p.cardPayments : {}, cardPaymentLogs: normalizePaymentLogs(p), iouLogs: normalizeIouLogs(p.iouLogs), otLogs: normalizeOtLogs(p.otLogs), cardLogs: p.cardLogs || [], extraLogs: normalizeExtraLogs(p.extraLogs, true) };
+          saveState("Imported backup & normalized salary cycles", prev);
         } catch (err) { showStatus("Invalid backup JSON file"); }
       };
       reader.readAsText(file); ev.target.value = "";
     }
     function clearCurrentCycle() {
       const ym = document.getElementById("periodSelect").value; if (!window.confirm(`Clear all data for cycle ${ym}?`)) return; const prev = cloneObj(state);
-      state.otLogs = state.otLogs.filter(x => (x.cycle || dateToSalaryCycle(x.date, ym)) !== ym);
+      state.otLogs = state.otLogs.filter(x => dateToSalaryCycleFixed(x.date, ym) !== ym);
       state.cardLogs = state.cardLogs.filter(x => (x.cycle || dateToCardCycle(x.date, ym)) !== ym);
       if (state.cardPayments) delete state.cardPayments[ym];
       state.cardPaymentLogs = (state.cardPaymentLogs || []).filter(p => p.cycle !== ym);
@@ -2415,10 +2451,12 @@
     }
 
     (function init() {
-      purgeOldServiceWorkersAndCaches(); applyAppearance(); setupSwipeNavigation();
-      const todayIso = getTodayIso(), initialCycle = dateToSalaryCycle(todayIso, "2026-12");
+      purgeOldServiceWorkersAndCaches();
+      state.otLogs = normalizeOtLogs(state.otLogs);
+      persistStateOnly(); applyAppearance(); setupSwipeNavigation();
+      const todayIso = getTodayIso(), initialCycle = dateToSalaryCycleFixed(todayIso, "2026-12");
       document.getElementById("periodSelect").value = initialCycle;
-      const info = getCycleInfo(initialCycle), defDt = dateToSalaryCycle(todayIso, initialCycle) === initialCycle ? todayIso : info.salStart;
+      const info = getCycleInfo(initialCycle), defDt = dateToSalaryCycleFixed(todayIso, initialCycle) === initialCycle ? todayIso : info.salStart;
       document.getElementById("otDate").value = defDt; document.getElementById("cDate").value = info.cardStmtDate;
       document.getElementById("exDate").value = defDt; document.getElementById("iouDate").value = defDt; document.getElementById("iouPayDate").value = todayIso;
       lastRecordedFingerprint = stateFingerprint(state);
