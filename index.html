@@ -680,6 +680,13 @@
           <label class="field">No-Pay Basic Threshold (3 Half-Days = 1.5; 4th Half-Day Cuts)
             <input type="number" step="0.5" min="0" id="cfgNoPayThreshold" />
           </label>
+          <label class="field">IOU / Salary Payday Cutoff Day
+            <select id="cfgPaydayDay" onchange="saveSettings()">
+              <option value="23">23rd (23 to next month 22)</option>
+              <option value="24">24th (24 to next month 23)</option>
+              <option value="25" selected>25th (25 to next month 24)</option>
+            </select>
+          </label>
         </div>
         <div style="margin-top:14px;">
           <button type="button" class="btn btn-primary" onclick="saveSettings()">Save DATA & Leave Settings</button>
@@ -952,7 +959,7 @@
           </label>
           <label class="field">Deduct From
             <select id="iouBalanceImpact">
-              <option value="latest_salary" selected>Latest 25th Salary (Deduct)</option>
+              <option value="latest_salary" selected>Latest Payday Salary (Deduct)</option>
               <option value="outside">Outside / Other (No Deduct)</option>
             </select>
           </label>
@@ -1049,7 +1056,7 @@
           </label>
           <label class="field">Deduct From
             <select id="exDeductSource">
-              <option value="latest_salary" selected>Latest 25th Salary (Deduct)</option>
+              <option value="latest_salary" selected>Latest Payday Salary (Deduct)</option>
               <option value="outside">Outside / Other (No Deduct)</option>
             </select>
           </label>
@@ -1140,14 +1147,14 @@
           <div class="sub-val" id="sumToPaySub">0 pending items</div>
         </div>
         <div class="stat">
-          <div class="lbl">25th Salary Pool Left</div>
+          <div class="lbl">Salary Pool Left</div>
           <div class="val pos" id="sumSalNet">Rs. 0.00</div>
           <div class="sub-val" id="sumSalPoolSub">Anchor: 25th</div>
         </div>
         <div class="stat">
           <div class="lbl">Final Remaining Balance</div>
           <div class="val" id="sumFinalBal">Rs. 0.00</div>
-          <div class="sub-val" id="sumFinalBalSub">Includes net IOU</div>
+          <div class="sub-val" id="sumFinalBalSub">Only received IOU added</div>
         </div>
       </div>
 
@@ -1342,16 +1349,18 @@
     }
 
     function getPaydayAnchorForDate(dateStr, fallbackYm) {
-      const base = dateStr || `${fallbackYm}-25`;
+      const cutoff = parseInt(state.settings?.paydayDay, 10) || 25;
+      const base = dateStr || `${fallbackYm}-${pad2(cutoff)}`;
       const [y, m, d] = base.split("-").map(Number);
-      if (!y || !m || !d) return `${fallbackYm}-25`;
-      const dt = d >= 25 ? new Date(y, m - 1, 25) : new Date(y, m - 2, 25);
-      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-25`;
+      if (!y || !m || !d) return `${fallbackYm}-${pad2(cutoff)}`;
+      const dt = d >= cutoff ? new Date(y, m - 1, cutoff) : new Date(y, m - 2, cutoff);
+      return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(cutoff)}`;
     }
 
     function getActivePaydayAnchor(currentYm, refDateStr = getTodayIso()) {
+      const cutoff = parseInt(state.settings?.paydayDay, 10) || 25;
       const candidate = getPaydayAnchorForDate(refDateStr, currentYm);
-      const cyclePayday = `${currentYm}-25`;
+      const cyclePayday = `${currentYm}-${pad2(cutoff)}`;
       return candidate <= cyclePayday ? candidate : cyclePayday;
     }
 
@@ -1378,7 +1387,6 @@
       return { ym: `${y}-${pad2(m)}`, salStart, salEnd, attStart, attEnd, incPayDate, mainPayDate, cardStart, cardEnd, cardStmtDate, cardDueDate, dates };
     }
 
-    // Matches getCycleInfo(ym): salStart = (m-1)-11, salEnd = m-10 -> belongs to y-m
     function dateToSalaryCycle(dateStr, fallbackYm) {
       if (!dateStr) return fallbackYm;
       const parts = dateStr.split("-").map(Number);
@@ -1391,7 +1399,6 @@
       return `${y}-${pad2(m)}`;
     }
 
-    // Corrected cycle helper: dates from (m-1)-11 through m-10 belong to y-m
     function dateToSalaryCycleFixed(dateStr, fallbackYm) {
       if (!dateStr) return fallbackYm;
       const parts = dateStr.split("-").map(Number);
@@ -1462,7 +1469,7 @@
     function redoStep() {
       if (redoStack.length === 0) return showStatus("Nothing to redo");
       undoStack.push(cloneObj(state));
-      while (redoStack.length > MAX_UNDO_STEPS) redoStack.shift();
+      while (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
       state = cloneObj(redoStack.pop());
       lastRecordedFingerprint = stateFingerprint(state);
       persistStateOnly(); applyAppearance(); renderAll(); updateUndoRedoButtons();
@@ -1651,6 +1658,7 @@
         cardLimit: 0, basic: 30000, allow: 12000, incentive: 10000, meal: 400,
         stamp: 25, late: 700, joinDate: "", accrualMode: "fixed_full",
         annualLeave: 14, priorTakenLeave: 0, leaveIncCut: 1500, noPayThreshold: 1.5,
+        paydayDay: 25,
         cardPaySource: "salary", colorMode: "dark", themePreset: "ocean",
         migratedOutsideToSalary_v9: true
       },
@@ -1860,7 +1868,7 @@
 
     function computeIouStats(ym, activePayday) {
       const list = Array.isArray(state.iouLogs) ? state.iouLogs : [];
-      let pendingReceiveCount = 0, pendingPayCount = 0, totalReceive = 0, totalPay = 0, salaryReceiveDeduct = 0;
+      let pendingReceiveCount = 0, pendingPayCount = 0, totalReceive = 0, totalPay = 0, salaryReceiveDeduct = 0, receivedIntoLatestSalary = 0;
       list.forEach(item => {
         const m = getIouMetrics(item);
         if (m.remaining > 0) {
@@ -1871,8 +1879,16 @@
         if (item.dir === "receive" && item.deductFromLatestSalary && anchor === activePayday) {
           salaryReceiveDeduct += m.orig;
         }
+        if (item.dir === "receive") {
+          m.payments.forEach(p => {
+            const pAnchor = getPaydayAnchorForDate(p.date || item.date || getTodayIso(), ym);
+            if (pAnchor === activePayday) {
+              receivedIntoLatestSalary += Math.max(0, Number(p.amount) || 0);
+            }
+          });
+        }
       });
-      return { list, pendingReceiveCount, pendingPayCount, totalReceive, totalPay, netIou: totalReceive - totalPay, salaryReceiveDeduct };
+      return { list, pendingReceiveCount, pendingPayCount, totalReceive, totalPay, netIou: totalReceive - totalPay, salaryReceiveDeduct, receivedIntoLatestSalary };
     }
 
     function updateCardLimit() {
@@ -2261,6 +2277,7 @@
       state.settings.priorTakenLeave = parseFloat(document.getElementById("cfgPriorTakenLeave").value) || 0;
       state.settings.leaveIncCut = parseFloat(document.getElementById("cfgLeaveIncCut").value) || 0;
       state.settings.noPayThreshold = parseFloat(document.getElementById("cfgNoPayThreshold").value) || 0;
+      state.settings.paydayDay = parseInt(document.getElementById("cfgPaydayDay").value, 10) || 25;
       saveState("Saved DATA, Leave & Salary settings", prev);
     }
 
@@ -2268,15 +2285,16 @@
       const ym = document.getElementById("periodSelect").value || dateToSalaryCycleFixed(getTodayIso(), "2026-12");
       const info = getCycleInfo(ym);
       const todayIso = getTodayIso();
-      const activePayday = getActivePaydayAnchor(ym, todayIso);
+      const cutoffDay = parseInt(state.settings?.paydayDay, 10) || 25;
+      const activePayday = `${ym}-${pad2(cutoffDay)}`;
       document.getElementById("lblDateRange").textContent = `${info.salStart} to ${info.salEnd}`;
       document.getElementById("lblAttendanceMonth").textContent = `Attendance (10th Inc): ${info.attStart} to ${info.attEnd}`;
-      document.getElementById("lblPayoutDates").textContent = `10th Inc - 25th Main+OT (11-10)`;
+      document.getElementById("lblPayoutDates").textContent = `10th Inc - ${cutoffDay}th Main+OT (11-10)`;
       document.getElementById("lblCardRange").textContent = `${info.cardStart} to ${info.cardEnd}`;
       document.getElementById("lblCardListRange").textContent = `Stmt ${info.cardStmtDate} - Due ${info.cardDueDate}`;
       document.getElementById("lblCardExpRange").textContent = `${info.cardStart} to ${info.cardEnd}`;
       const isCardDueOverdue = todayIso > info.cardDueDate;
-      document.getElementById("lblCardDueInfo").textContent = isCardDueOverdue ? `OVERDUE: Due ${info.cardDueDate} (25th Sal)` : `Stmt ${info.cardStmtDate} to Due ${info.cardDueDate} (20d)`;
+      document.getElementById("lblCardDueInfo").textContent = isCardDueOverdue ? `OVERDUE: Due ${info.cardDueDate} (${cutoffDay}th Sal)` : `Stmt ${info.cardStmtDate} to Due ${info.cardDueDate} (20d)`;
       document.querySelectorAll(".lbl-extra-cycle").forEach(el => { el.textContent = `${ym}`; });
       document.getElementById("cfgBasic").value = state.settings.basic;
       document.getElementById("cfgAllow").value = state.settings.allow;
@@ -2290,6 +2308,9 @@
       document.getElementById("cfgPriorTakenLeave").value = state.settings.priorTakenLeave;
       document.getElementById("cfgLeaveIncCut").value = state.settings.leaveIncCut;
       document.getElementById("cfgNoPayThreshold").value = state.settings.noPayThreshold;
+      if (document.getElementById("cfgPaydayDay")) {
+        document.getElementById("cfgPaydayDay").value = state.settings.paydayDay || 25;
+      }
       document.getElementById("cardLimitInput").value = state.settings.cardLimit || "";
       const paySource = state.settings.cardPaySource === "outside" ? "outside" : "salary";
       if (document.getElementById("cfgCardPaySource")) document.getElementById("cfgCardPaySource").value = paySource;
@@ -2373,7 +2394,7 @@
       document.getElementById("sumToPaySub").textContent = `${iou.pendingPayCount} pending remaining`;
       document.getElementById("lblIouOverviewDesc").textContent = `To Receive: Rs. ${fmt(iou.totalReceive)} - To Pay: Rs. ${fmt(iou.totalPay)} - Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
       document.getElementById("lblExtraIouSummary").textContent = `Pending In: Rs. ${fmt(iou.totalReceive)} - Pending Out: Rs. ${fmt(iou.totalPay)} - ${activePayday} Deduct: Rs. ${fmt(iou.salaryReceiveDeduct)}`;
-      document.getElementById("iouSummaryTable").innerHTML = `<tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>To Receive Deducted from ${activePayday} Salary</td><td class="right warn">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>Extra Expense Deducted from Salary</td><td class="right warn">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr class="tot"><td>Net Pending IOU</td><td class="right ${iou.netIou >= 0 ? "pos" : "neg"}">${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}</td></tr>`;
+      document.getElementById("iouSummaryTable").innerHTML = `<tr><td>Pending To Receive (Not in Balance)</td><td class="right pos">Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Not in Balance)</td><td class="right neg">Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>To Receive Deducted from ${activePayday} Salary</td><td class="right warn">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>IOU Received Into ${activePayday} Salary</td><td class="right pos">+Rs. ${fmt(iou.receivedIntoLatestSalary)}</td></tr><tr><td>Extra Expense Deducted from Salary</td><td class="right warn">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr class="tot"><td>Net Pending IOU</td><td class="right ${iou.netIou >= 0 ? "pos" : "neg"}">${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}</td></tr>`;
 
       const visibleIou = iou.list.map(item => ({ item, m: getIouMetrics(item) })).sort((a, b) => (a.m.settled === b.m.settled ? (b.item.date || "").localeCompare(a.item.date || "") : (a.m.settled ? 1 : -1))).filter(({ item, m }) => iouFilterMode === "receive" ? (item.dir === "receive" && !m.settled) : iouFilterMode === "pay" ? (item.dir === "pay" && !m.settled) : iouFilterMode === "settled" ? m.settled : true);
       document.getElementById("iouBody").innerHTML = visibleIou.length === 0
@@ -2407,17 +2428,17 @@
           : m.payments.slice().reverse().map(p => `<tr><td>${p.date || "-"}</td><td>${p.note || (isRec ? "Received" : "Paid")}</td><td class="right pos">Rs. ${fmt(p.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteIouPayment('${p.id}')">Remove</button></td></tr>`).join("");
       }
 
-      const salaryPoolLeft = sal.netSalary - extra.salaryExpenseDeduct - iou.salaryReceiveDeduct;
+      const salaryPoolLeft = sal.netSalary - extra.salaryExpenseDeduct - iou.salaryReceiveDeduct + iou.receivedIntoLatestSalary;
       const cardSettlementDue = cardCycle.remainingDue;
       const cardDeductionForBalance = cardCycle.remainingDue;
-      const finalBal = salaryPoolLeft + extra.extraIncome - extra.extraExpenseOutside - extra.extraOutflow - cardDeductionForBalance + iou.netIou;
+      const finalBal = salaryPoolLeft + extra.extraIncome - extra.extraExpenseOutside - extra.extraOutflow - cardDeductionForBalance;
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(salaryPoolLeft)}`;
       document.getElementById("sumSalNet").className = `val ${salaryPoolLeft < 0 ? "neg" : "pos"}`;
       document.getElementById("sumSalPoolSub").textContent = `Anchor: ${activePayday} (Net: Rs. ${fmt(sal.netSalary)})`;
       document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
       document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
-      document.getElementById("sumFinalBalSub").textContent = `Card avail: Rs. ${fmt(cardStats.availableLimit)} - Net IOU: ${iou.netIou >= 0 ? "+" : "-"}Rs. ${fmt(Math.abs(iou.netIou))}`;
-      document.getElementById("linkedBreakdownTable").innerHTML = `<tr><td>Salary Cycle (10th Inc - 25th OT ${info.salStart} to ${info.salEnd})</td><td class="right">${ym}</td></tr><tr><td>Active 25th Salary Anchor</td><td class="right">${activePayday}</td></tr><tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr><tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr><tr><td>Extra Expense Deducted (From Salary)</td><td class="right ${extra.salaryExpenseDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr><td>Outside Extra Expenses (${ym})</td><td class="right ${extra.extraExpenseOutside > 0 ? "neg" : ""}">-Rs. ${fmt(extra.extraExpenseOutside)}</td></tr><tr><td>To Receive Deducted (${activePayday})</td><td class="right ${iou.salaryReceiveDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>25th Salary Pool Remaining</td><td class="right ${salaryPoolLeft < 0 ? "neg" : "pos"}">Rs. ${fmt(salaryPoolLeft)}</td></tr><tr><td>Pending To Receive (Remaining)</td><td class="right pos">+Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Remaining)</td><td class="right neg">-Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr><tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr><tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr><tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr><tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr><tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr><tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr><tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr><tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr><tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>`;
+      document.getElementById("sumFinalBalSub").textContent = `Card avail: Rs. ${fmt(cardStats.availableLimit)} - Rec. IOU (${activePayday}): +Rs. ${fmt(iou.receivedIntoLatestSalary)}`;
+      document.getElementById("linkedBreakdownTable").innerHTML = `<tr><td>Salary Cycle (10th Inc - 25th OT ${info.salStart} to ${info.salEnd})</td><td class="right">${ym}</td></tr><tr><td>Active Payday Anchor (Cutoff ${cutoffDay}th)</td><td class="right">${activePayday}</td></tr><tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr><tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr><tr><td>Extra Expense Deducted (From Salary)</td><td class="right ${extra.salaryExpenseDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr><td>Outside Extra Expenses (${ym})</td><td class="right ${extra.extraExpenseOutside > 0 ? "neg" : ""}">-Rs. ${fmt(extra.extraExpenseOutside)}</td></tr><tr><td>To Receive Deducted (${activePayday})</td><td class="right ${iou.salaryReceiveDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>IOU Received Into Salary (${activePayday})</td><td class="right ${iou.receivedIntoLatestSalary > 0 ? "pos" : ""}">+Rs. ${fmt(iou.receivedIntoLatestSalary)}</td></tr><tr><td>Salary Pool Remaining</td><td class="right ${salaryPoolLeft < 0 ? "neg" : "pos"}">Rs. ${fmt(salaryPoolLeft)}</td></tr><tr><td>Pending To Receive (Not in Balance)</td><td class="right pos">Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Not in Balance)</td><td class="right neg">Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr><tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr><tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr><tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr><tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr><tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr><tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr><tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr><tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr><tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>`;
     }
 
     function exportBackup() { const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `salary-card-backup-${getTodayIso()}.json`; a.click(); showStatus("Exported JSON backup"); }
