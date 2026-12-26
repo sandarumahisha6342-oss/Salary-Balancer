@@ -269,7 +269,6 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Sub-tabs inside Balance tab */
     .sub-tabs-bar {
       display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;
       background: var(--surface); padding: 6px; border-radius: 12px; border: 1px solid var(--border);
@@ -321,7 +320,7 @@
     .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .form-row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
     .iou-form-grid {
-      display: grid; grid-template-columns: 125px 135px 1fr 130px 215px auto; gap: 8px; align-items: end;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: end;
     }
     .limit-bar {
       display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end;
@@ -332,11 +331,11 @@
       background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
       padding: 12px; margin-bottom: 10px;
     }
-    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); font-weight: 600; min-width: 0; }
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--muted); font-weight: 600; min-width: 0; max-width: 100%; }
 
     input, select, button.btn {
       width: 100%; padding: 10px 10px; border-radius: 9px; border: 1px solid var(--border);
-      background: var(--card-2); color: var(--text); font-size: 0.86rem; height: 42px; min-width: 0;
+      background: var(--card-2); color: var(--text); font-size: 0.86rem; height: 42px; min-width: 0; max-width: 100%;
     }
     input[readonly] { opacity: 0.92; background: var(--input-ro); font-weight: 700; }
     button.btn-primary {
@@ -345,11 +344,12 @@
     }
     button.btn-limit {
       background: var(--accent); color: var(--accent-ink); font-weight: 700; border: none;
-      cursor: pointer; height: 42px; padding: 0 14px; border-radius: 9px; font-size: 0.84rem; white-space: nowrap;
+      cursor: pointer; min-height: 42px; height: auto; padding: 8px 12px; border-radius: 9px;
+      font-size: 0.82rem; line-height: 1.2; white-space: normal; text-align: center; max-width: 100%;
     }
     button.btn-sub {
       background: var(--card-2); color: var(--text); border: 1px solid var(--border);
-      cursor: pointer; padding: 7px 11px; border-radius: 8px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; padding: 7px 11px; border-radius: 8px; font-size: 0.78rem; font-weight: 600; max-width: 100%;
     }
     button.btn-sub:disabled { opacity: 0.4; cursor: not-allowed; }
     button.btn-mode {
@@ -384,7 +384,8 @@
 
     button.btn-settle-all {
       background: rgba(34,197,94,0.18); color: var(--green); border: 1px solid rgba(34,197,94,0.45);
-      border-radius: 8px; padding: 7px 11px; font-size: 0.78rem; cursor: pointer; font-weight: 700; white-space: nowrap;
+      border-radius: 8px; padding: 8px 11px; font-size: 0.78rem; cursor: pointer; font-weight: 700;
+      line-height: 1.2; white-space: normal; text-align: center; max-width: 100%;
     }
     html[data-mode="dark"] button.btn-settle-all { color: #86efac; }
     button.btn-settle-all:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -407,7 +408,7 @@
 
     .iou-ledger-panel {
       margin-top: 12px; border: 1px solid var(--border); border-radius: 12px;
-      padding: 12px; background: var(--surface); display: none;
+      padding: 12px; background: var(--surface); display: none; overflow: hidden; max-width: 100%;
     }
     .iou-ledger-panel.show { display: block; }
     .iou-ledger-head {
@@ -415,11 +416,11 @@
       gap: 8px; margin-bottom: 10px;
     }
     .iou-ledger-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 10px;
     }
     .iou-pay-row {
-      display: grid; grid-template-columns: 140px 1fr auto auto; gap: 8px; align-items: end;
-      margin-bottom: 10px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: end;
+      margin-bottom: 10px; width: 100%;
     }
 
     .table-wrap { overflow-x: auto; max-width: 100%; }
@@ -486,16 +487,6 @@
     }
     .pay-history-title { font-size: 0.76rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
 
-    @media (max-width: 980px) {
-      .iou-form-grid { grid-template-columns: 1fr 1fr 1fr; }
-    }
-    @media (max-width: 980px) {
-      .iou-pay-row { grid-template-columns: 1fr 1fr 1fr !important; }
-    }
-    @media (max-width: 860px) {
-      .iou-ledger-grid { grid-template-columns: 1fr 1fr; }
-      .iou-pay-row { grid-template-columns: 1fr 1fr !important; }
-    }
     @media (max-width: 780px) {
       .stmt-pay-bar { grid-template-columns: 1fr 1fr; }
     }
@@ -1038,7 +1029,7 @@
             </div>
           </div>
 
-          <div class="iou-pay-row" style="grid-template-columns: 130px 1fr 190px auto auto;">
+          <div class="iou-pay-row">
             <label class="field">Payment Date
               <input type="date" id="iouPayDate" />
             </label>
@@ -1196,14 +1187,12 @@
         </div>
       </div>
 
-      <!-- BALANCE SUB-TABS -->
       <div class="sub-tabs-bar" role="tablist" aria-label="Balance sub-tabs">
         <button type="button" class="sub-tab-btn active" id="balSubBtn-overview" onclick="openBalSubTab('overview')">Overview</button>
         <button type="button" class="sub-tab-btn" id="balSubBtn-cash" onclick="openBalSubTab('cash')">Cash Balance</button>
         <button type="button" class="sub-tab-btn" id="balSubBtn-iou" onclick="openBalSubTab('iou')">IOU / Received</button>
       </div>
 
-      <!-- SUB-TAB 1: OVERVIEW -->
       <div id="balSub-overview" class="sub-panel active">
         <div class="card">
           <div class="card-head-row">
@@ -1248,7 +1237,6 @@
         </div>
       </div>
 
-      <!-- SUB-TAB 2: CASH BALANCE (DEDICATED SUMMARY & LEDGER) -->
       <div id="balSub-cash" class="sub-panel">
         <div class="grid-3">
           <div class="stat">
@@ -1292,7 +1280,6 @@
         </div>
       </div>
 
-      <!-- SUB-TAB 3: IOU / RECEIVED -->
       <div id="balSub-iou" class="sub-panel">
         <div class="card">
           <div class="card-head-row">
@@ -1567,7 +1554,7 @@
     function redoStep() {
       if (redoStack.length === 0) return showStatus("Nothing to redo");
       undoStack.push(cloneObj(state));
-      while (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+      while (redoStack.length > MAX_UNDO_STEPS) redoStack.shift();
       state = cloneObj(redoStack.pop());
       lastRecordedFingerprint = stateFingerprint(state);
       persistStateOnly(); applyAppearance(); renderAll(); updateUndoRedoButtons();
@@ -1813,7 +1800,6 @@
         const cycle = item.cycle || dateToSalaryCycleFixed(item.date || getTodayIso(), "2026-12");
         const paydayAnchor = item.paydayAnchor || getPaydayAnchorForDate(item.date || getTodayIso(), cycle);
 
-        // New unified balanceTarget field ("latest_salary" | "cash_balance" | "outside")
         let balanceTarget = item.balanceTarget;
         if (!balanceTarget) {
           if (dir === "receive") {
@@ -2060,8 +2046,6 @@
       let totalIn = 0;
       let totalOut = 0;
 
-      // 1) To Pay entries added to Cash Balance (+)
-      // 2) To Receive entries deducted from Cash Balance (-)
       (state.iouLogs || []).forEach(item => {
         const bt = item.balanceTarget || "outside";
         const orig = Number(item.amount) || 0;
@@ -2086,7 +2070,6 @@
         }
       });
 
-      // 3) Extra Expenses deducted from Cash Balance (-)
       (state.extraLogs || []).forEach(ex => {
         if (ex.type === "expense" && ex.deductSource === "cash_balance") {
           const amt = Number(ex.amount) || 0;
@@ -2362,7 +2345,6 @@
       const extraIncome = rows.filter(x => x.type === "income").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const extraExpenseOutside = rows.filter(x => x.type === "expense" && (x.deductSource === "outside" || (!x.deductSource && !x.deductFromLatestSalary))).reduce((s, x) => s + (Number(x.amount) || 0), 0);
 
-      // Cycle-scoped: only deduct salary expenses belonging to the selected cycle / payday anchor
       const salaryExpenseDeduct = allExtra
         .filter(x => {
           if (x.type !== "expense") return false;
@@ -2638,7 +2620,6 @@
       const iou = computeIouStats(ym, activePayday);
       const cashStats = computeCashBalanceStats();
 
-      // Cash Balance sub-tab & stat card
       document.getElementById("sumCashBal").textContent = `Rs. ${fmt(cashStats.netCash)}`;
       document.getElementById("sumCashBal").className = `val ${cashStats.netCash < 0 ? "neg" : "pos"}`;
       document.getElementById("sumCashBalSub").textContent = `In: ${fmt(cashStats.totalIn)} - Out: ${fmt(cashStats.totalOut)}`;
@@ -2694,11 +2675,8 @@
           : m.payments.slice().reverse().map(p => `<tr><td>${p.date || "-"}</td><td>${p.note || (isRec ? "Received" : "Paid")}</td><td class="right pos">Rs. ${fmt(p.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteIouPayment('${p.id}')">Remove</button></td></tr>`).join("");
       }
 
-      // 1) Recorded card payments (when source is "salary") deduct from latest salary pool
       const cardPaidDeductFromSalary = paySource === "salary" ? cardCycle.paid : 0;
       const salaryPoolLeft = sal.netSalary - extra.salaryExpenseDeduct - iou.salaryReceiveDeduct + iou.salaryPayAdd + iou.receivedIntoLatestSalary - iou.salaryPayPaidDeduct - cardPaidDeductFromSalary;
-
-      // 2) Card statement itself is NOT auto-deducted from Final Remaining Balance
       const cardSettlementDue = cardCycle.remainingDue;
       const finalBal = salaryPoolLeft + extra.extraIncome - extra.extraExpenseOutside - extra.extraOutflow;
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(salaryPoolLeft)}`;
