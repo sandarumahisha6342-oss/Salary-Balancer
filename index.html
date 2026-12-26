@@ -864,10 +864,10 @@
         </div>
 
         <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-          <label class="field" style="flex:1; min-width:220px;">Card Payment Source (Final Balance Impact)
+          <label class="field" style="flex:1; min-width:220px;">Card Payment Source (Recorded Payments Only)
             <select id="cfgCardPaySource" onchange="changeCardPaySource()">
-              <option value="salary">From Salary (Deduct remaining due in balance)</option>
-              <option value="outside">From Outside / Extra Cash (Deduct remaining due in balance)</option>
+              <option value="salary">From Salary (Deduct recorded payments from latest payday)</option>
+              <option value="outside">From Outside / Extra Cash (No salary deduction)</option>
             </select>
           </label>
           <button type="button" class="btn-limit" onclick="addPartialCardPayment()">+ Add Payment</button>
@@ -1154,7 +1154,7 @@
         <div class="stat">
           <div class="lbl">Final Remaining Balance</div>
           <div class="val" id="sumFinalBal">Rs. 0.00</div>
-          <div class="sub-val" id="sumFinalBalSub">Only received IOU added</div>
+          <div class="sub-val" id="sumFinalBalSub">Only recorded payments deducted</div>
         </div>
       </div>
 
@@ -2125,9 +2125,17 @@
       const rows = allExtra.filter(x => (x.type === "finance" || x.type === "koko") ? dateToCalendarMonth(x.date, ym) === ym : (x.cycle || dateToCalendarMonth(x.date, ym)) === ym);
       const extraIncome = rows.filter(x => x.type === "income").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const extraExpenseOutside = rows.filter(x => x.type === "expense" && !x.deductFromLatestSalary).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+      // Cycle-scoped: only deduct salary expenses belonging to the selected cycle / payday anchor
       const salaryExpenseDeduct = allExtra
-        .filter(x => x.type === "expense" && Boolean(x.deductFromLatestSalary))
+        .filter(x => {
+          if (x.type !== "expense" || !x.deductFromLatestSalary) return false;
+          const expCycle = x.cycle || dateToCalendarMonth(x.date, ym);
+          const expAnchor = x.paydayAnchor || getPaydayAnchorForDate(x.date, expCycle);
+          return expCycle === ym || expAnchor === activePayday;
+        })
         .reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
       const cycleFinance = rows.filter(x => x.type === "finance").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const cycleKoko = rows.filter(x => x.type === "koko").reduce((s, x) => s + (Number(x.amount) || 0), 0);
       const allUnpaidFinance = allExtra.filter(x => (x.type === "finance" || x.type === "koko") && !x.paid).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
@@ -2428,17 +2436,20 @@
           : m.payments.slice().reverse().map(p => `<tr><td>${p.date || "-"}</td><td>${p.note || (isRec ? "Received" : "Paid")}</td><td class="right pos">Rs. ${fmt(p.amount)}</td><td class="right"><button type="button" class="btn-del" onclick="deleteIouPayment('${p.id}')">Remove</button></td></tr>`).join("");
       }
 
-      const salaryPoolLeft = sal.netSalary - extra.salaryExpenseDeduct - iou.salaryReceiveDeduct + iou.receivedIntoLatestSalary;
+      // 1) Recorded card payments (when source is "salary") deduct from latest salary pool
+      const cardPaidDeductFromSalary = paySource === "salary" ? cardCycle.paid : 0;
+      const salaryPoolLeft = sal.netSalary - extra.salaryExpenseDeduct - iou.salaryReceiveDeduct + iou.receivedIntoLatestSalary - cardPaidDeductFromSalary;
+
+      // 2) Card statement itself is NOT auto-deducted from Final Remaining Balance
       const cardSettlementDue = cardCycle.remainingDue;
-      const cardDeductionForBalance = cardCycle.remainingDue;
-      const finalBal = salaryPoolLeft + extra.extraIncome - extra.extraExpenseOutside - extra.extraOutflow - cardDeductionForBalance;
+      const finalBal = salaryPoolLeft + extra.extraIncome - extra.extraExpenseOutside - extra.extraOutflow;
       document.getElementById("sumSalNet").textContent = `Rs. ${fmt(salaryPoolLeft)}`;
       document.getElementById("sumSalNet").className = `val ${salaryPoolLeft < 0 ? "neg" : "pos"}`;
       document.getElementById("sumSalPoolSub").textContent = `Anchor: ${activePayday} (Net: Rs. ${fmt(sal.netSalary)})`;
       document.getElementById("sumFinalBal").textContent = `Rs. ${fmt(finalBal)}`;
       document.getElementById("sumFinalBal").className = `val ${finalBal < 0 ? "neg" : "pos"}`;
       document.getElementById("sumFinalBalSub").textContent = `Card avail: Rs. ${fmt(cardStats.availableLimit)} - Rec. IOU (${activePayday}): +Rs. ${fmt(iou.receivedIntoLatestSalary)}`;
-      document.getElementById("linkedBreakdownTable").innerHTML = `<tr><td>Salary Cycle (10th Inc - 25th OT ${info.salStart} to ${info.salEnd})</td><td class="right">${ym}</td></tr><tr><td>Active Payday Anchor (Cutoff ${cutoffDay}th)</td><td class="right">${activePayday}</td></tr><tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr><tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr><tr><td>Extra Expense Deducted (From Salary)</td><td class="right ${extra.salaryExpenseDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr><td>Outside Extra Expenses (${ym})</td><td class="right ${extra.extraExpenseOutside > 0 ? "neg" : ""}">-Rs. ${fmt(extra.extraExpenseOutside)}</td></tr><tr><td>To Receive Deducted (${activePayday})</td><td class="right ${iou.salaryReceiveDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>IOU Received Into Salary (${activePayday})</td><td class="right ${iou.receivedIntoLatestSalary > 0 ? "pos" : ""}">+Rs. ${fmt(iou.receivedIntoLatestSalary)}</td></tr><tr><td>Salary Pool Remaining</td><td class="right ${salaryPoolLeft < 0 ? "neg" : "pos"}">Rs. ${fmt(salaryPoolLeft)}</td></tr><tr><td>Pending To Receive (Not in Balance)</td><td class="right pos">Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Not in Balance)</td><td class="right neg">Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr><tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr><tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr><tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr><tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr><tr><td>Card Deducted in Balance (${info.cardDueDate})</td><td class="right ${isCardDueOverdue && cardSettlementDue > 0 ? "neg" : "warn"}">-Rs. ${fmt(cardDeductionForBalance)}</td></tr><tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr><tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr><tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr><tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>`;
+      document.getElementById("linkedBreakdownTable").innerHTML = `<tr><td>Salary Cycle (10th Inc - 25th OT ${info.salStart} to ${info.salEnd})</td><td class="right">${ym}</td></tr><tr><td>Active Payday Anchor (Cutoff ${cutoffDay}th)</td><td class="right">${activePayday}</td></tr><tr><td>Remaining Leave Balance</td><td class="right ${lvStats.remainingBalance < 0 ? "neg" : "pos"}">${lvStats.remainingBalance.toFixed(1)} Day(s)</td></tr><tr><td>Net Salary (10th + 25th)</td><td class="right pos">Rs. ${fmt(sal.netSalary)}</td></tr><tr><td>Extra Expense Deducted (From Salary)</td><td class="right ${extra.salaryExpenseDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(extra.salaryExpenseDeduct)}</td></tr><tr><td>Outside Extra Expenses (${ym})</td><td class="right ${extra.extraExpenseOutside > 0 ? "neg" : ""}">-Rs. ${fmt(extra.extraExpenseOutside)}</td></tr><tr><td>To Receive Deducted (${activePayday})</td><td class="right ${iou.salaryReceiveDeduct > 0 ? "neg" : ""}">-Rs. ${fmt(iou.salaryReceiveDeduct)}</td></tr><tr><td>IOU Received Into Salary (${activePayday})</td><td class="right ${iou.receivedIntoLatestSalary > 0 ? "pos" : ""}">+Rs. ${fmt(iou.receivedIntoLatestSalary)}</td></tr><tr><td>Card Payments Recorded (Deducted from Salary)</td><td class="right ${cardPaidDeductFromSalary > 0 ? "warn" : ""}">-Rs. ${fmt(cardPaidDeductFromSalary)}</td></tr><tr><td>Salary Pool Remaining</td><td class="right ${salaryPoolLeft < 0 ? "neg" : "pos"}">Rs. ${fmt(salaryPoolLeft)}</td></tr><tr><td>Pending To Receive (Not in Balance)</td><td class="right pos">Rs. ${fmt(iou.totalReceive)}</td></tr><tr><td>Pending To Pay (Not in Balance)</td><td class="right neg">Rs. ${fmt(iou.totalPay)}</td></tr><tr><td>Additional Income (${ym})</td><td class="right pos">+Rs. ${fmt(extra.extraIncome)}</td></tr><tr><td>Finance Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleFinance)}</td></tr><tr><td>Koko Installments (${ym})</td><td class="right neg">-Rs. ${fmt(extra.cycleKoko)}</td></tr><tr><td>Card Statement Total / Paid (${ym})</td><td class="right">Rs. ${fmt(cardCycle.statementTotal)} / Rs. ${fmt(cardCycle.paid)}</td></tr><tr><td>Card Deduction Source</td><td class="right">${paySource === "outside" ? "Outside Cash" : "From Salary"}</td></tr><tr><td>Card Remaining Due (Unpaid)</td><td class="right ${cardSettlementDue > 0 ? "warn" : "pos"}">Rs. ${fmt(cardSettlementDue)}</td></tr><tr><td>Card Total Limit / Net Hold</td><td class="right">Rs. ${fmt(cardStats.totalLimit)} / Rs. ${fmt(cardStats.netHold)}</td></tr><tr><td>Available Card Limit</td><td class="right ${cardStats.exceededAmount > 0 ? "neg" : "pos"}">Rs. ${fmt(cardStats.availableLimit)}</td></tr><tr class="tot"><td>Final Remaining Balance</td><td class="right ${finalBal < 0 ? "neg" : "pos"}">Rs. ${fmt(finalBal)}</td></tr>`;
     }
 
     function exportBackup() { const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `salary-card-backup-${getTodayIso()}.json`; a.click(); showStatus("Exported JSON backup"); }
